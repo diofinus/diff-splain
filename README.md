@@ -14,7 +14,7 @@ was already there.
 ![Agent Skills](https://img.shields.io/badge/Agent%20Skills-SKILL.md-6b41cc)
 ![No build step](https://img.shields.io/badge/build%20step-none-077a70)
 
-[Live demo](https://OWNER.github.io/diff-splain/demo/) |
+[Live demo](https://diofinus.github.io/diff-splain/demo) |
 [Install](#install) |
 [Use it](#use-it) |
 [How it works](#how-it-works) |
@@ -33,7 +33,7 @@ was already there.
 > [!NOTE]
 > Early release. The scripts and the page are verified end to end on the bundled sample
 > change. The skill has not yet been run against many real pull requests, so expect rough
-> edges. [Issues](https://github.com/OWNER/diff-splain/issues) are welcome.
+> edges. [Issues](https://github.com/diofinus/diff-splain/issues) are welcome.
 
 ## Contents
 
@@ -76,7 +76,7 @@ diff-splain rebuilds the story for you:
   <img src="docs/images/demo.gif" alt="Walking the map: start at a feature, go down to its parts, read the diff, mark it reviewed, follow a cross-reference, check the unmapped hunks, switch theme" width="100%">
 </div>
 
-Try it yourself in the [live demo](https://OWNER.github.io/diff-splain/demo/), or download
+Try it yourself in the [live demo](https://diofinus.github.io/diff-splain/demo), or download
 [`docs/demo/index.html`](docs/demo/index.html) and open it in a browser. It is one
 self-contained file built from the sample pull request in this repository.
 
@@ -179,21 +179,21 @@ in (`gh auth status`).
 From your shell:
 
 ```bash
-claude plugin marketplace add OWNER/diff-splain
+claude plugin marketplace add diofinus/diff-splain
 claude plugin install diff-splain@diff-splain
 ```
 
 Or inside a session:
 
 ```text
-/plugin marketplace add OWNER/diff-splain
+/plugin marketplace add diofinus/diff-splain
 /plugin install diff-splain@diff-splain
 ```
 
 Recent versions of Claude Code can do both steps at once:
 
 ```bash
-claude plugin install diff-splain --marketplace OWNER/diff-splain
+claude plugin install diff-splain --marketplace diofinus/diff-splain
 ```
 
 </details>
@@ -208,7 +208,7 @@ The skill is a plain `SKILL.md` with Node scripts, so the
 supports:
 
 ```bash
-npx skills add OWNER/diff-splain
+npx skills add diofinus/diff-splain
 ```
 
 It is written for Claude Code and has not been tried in other agents yet. Any agent that
@@ -224,7 +224,7 @@ uses it needs to be able to run `node`, `git` and `gh`.
 Copy the skill folder into your personal skills directory:
 
 ```bash
-git clone https://github.com/OWNER/diff-splain
+git clone https://github.com/diofinus/diff-splain
 cp -r diff-splain/plugins/diff-splain/skills/diff-splain ~/.claude/skills/
 ```
 
