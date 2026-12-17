@@ -180,14 +180,14 @@ From your shell:
 
 ```bash
 claude plugin marketplace add diofinus/diff-splain
-claude plugin install diff-splain@diff-splain
+claude plugin install diff-splain@diofinus-tools
 ```
 
 Or inside a session:
 
 ```text
 /plugin marketplace add diofinus/diff-splain
-/plugin install diff-splain@diff-splain
+/plugin install diff-splain@diofinus-tools
 ```
 
 Recent versions of Claude Code can do both steps at once:
@@ -242,8 +242,8 @@ claude --plugin-dir ./diff-splain/plugins/diff-splain
 <br>
 
 ```bash
-claude plugin update diff-splain@diff-splain
-claude plugin uninstall diff-splain@diff-splain
+claude plugin update diff-splain@diofinus-tools
+claude plugin uninstall diff-splain@diofinus-tools
 ```
 
 Third-party marketplaces do not auto-update by default, so run the update command when a new
