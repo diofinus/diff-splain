@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en" data-default-theme="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>diff-splain demo</title>
+<meta name="claude:search" content="Pull request review map: a feature tree that goes from high level down to the code. Pick a part on the map to read its summary and diff, see what is new, modified, removed, or existing code that is reused, and mark what you have reviewed. It looks like a transit line diagram with a detail panel beside it. Also known as a PR walkthrough or guided code review.">
+<script>
+(function () {
+  var root = document.documentElement, theme = null;
+  try { theme = localStorage.getItem('prm:theme'); } catch (err) { /* storage is optional */ }
+  theme = theme || root.getAttribute('data-default-theme');
+  if (theme === 'light' || theme === 'dark') root.setAttribute('data-theme', theme);
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Plan: a transit line map of one pull request.
+   Each feature is a numbered line with its own hue; every part of the change is a station.
+   A station's fill says what happened to that code: solid = new, half = modified,
+   hollow = already existed, struck = removed. A ringed dot is an interchange with another line.
+   Signage type (Overpass) throughout; the line map is the one loud element, the rest stays quiet.
+   Left: the map, read top to bottom. Right: the selected station's nameplate, summary and code. */
+:root{
+  --paper:#F3F5F8; --surface:#FFFFFF; --ink:#10151C; --muted:#566273; --rule:#D5DBE4; --code-bg:#F8F9FB; --on-line:#FFFFFF;
+  --l0:#1F51E0; --l1:#C2296C; --l2:#077A70; --l3:#B8560B; --l4:#6B41CC; --l5:#3A7A1C;
+  --add-bg:#E2F4E8; --add-ink:#12683A; --del-bg:#FCE8E6; --del-ink:#A92A1E; --warn-bg:#FFEFC2; --warn-ink:#6F4B00;
+  --tk-k:#8A2DA8; --tk-s:#0B6B52; --tk-n:#9C4508; --tk-t:#1A54C9; --tk-c:#7A8494;
+  --font-display:"Overpass",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-body:"Overpass",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"Overpass Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#0D1117; --surface:#141A22; --ink:#E7ECF2; --muted:#9BA7B6; --rule:#28313D; --code-bg:#0F141B; --on-line:#0D1117;
+  --l0:#7CA3FF; --l1:#FF7EAD; --l2:#3FCFBB; --l3:#FFB05E; --l4:#B89DFF; --l5:#9BD16B;
+  --add-bg:#11301F; --add-ink:#7FE0A8; --del-bg:#3A1917; --del-ink:#FF9D93; --warn-bg:#3A2E0B; --warn-ink:#F4CF66;
+  --tk-k:#D0A8FF; --tk-s:#7FDDBF; --tk-n:#FFB37A; --tk-t:#8DB4FF; --tk-c:#77818F;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --paper:#0D1117; --surface:#141A22; --ink:#E7ECF2; --muted:#9BA7B6; --rule:#28313D; --code-bg:#0F141B; --on-line:#0D1117;
+  --l0:#7CA3FF; --l1:#FF7EAD; --l2:#3FCFBB; --l3:#FFB05E; --l4:#B89DFF; --l5:#9BD16B;
+  --add-bg:#11301F; --add-ink:#7FE0A8; --del-bg:#3A1917; --del-ink:#FF9D93; --warn-bg:#3A2E0B; --warn-ink:#F4CF66;
+  --tk-k:#D0A8FF; --tk-s:#7FDDBF; --tk-n:#FFB37A; --tk-t:#8DB4FF; --tk-c:#77818F;
+  color-scheme:dark;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 14px/1.5 var(--font-body);-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+code{font-family:var(--font-mono)}
+a{color:inherit;text-underline-offset:2px}
+svg{display:block}
+
+#app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
+
+/* ---- top bar ---- */
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:12px 20px 11px;background:var(--surface);border-bottom:1px solid var(--rule)}
+.brand{display:flex;align-items:center;gap:8px;font:800 15px/1 var(--font-display);white-space:nowrap;padding-right:22px;border-right:1px solid var(--rule);align-self:stretch}
+.brand svg{color:var(--l0)}
+.pr{flex:1 1 300px;min-width:0}
+.ptitle{font:600 17px/1.3 var(--font-display);overflow-wrap:anywhere;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.pmeta{margin-top:3px;font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+.pmeta code{font-size:12px;padding:1px 6px 0;border-radius:4px;background:var(--paper);color:var(--ink)}
+.chip{font:600 12.5px/1.5 var(--font-body);padding:2px 9px 0;border-radius:999px;white-space:nowrap}
+.chip.warn{background:var(--warn-bg);color:var(--warn-ink)}
+.prog{display:flex;flex-direction:column;gap:6px;align-items:flex-end;font-size:13px;white-space:nowrap}
+.segs{display:flex;gap:3px;width:230px;height:8px}
+.seg{flex:var(--w) 1 0;min-width:10px;border-radius:99px;background:var(--rule);overflow:hidden}
+.seg i{display:block;height:100%;width:var(--p,0%);background:var(--line);border-radius:99px;transition:width .25s}
+.theme{display:flex;padding:3px;border-radius:9px;background:var(--paper);border:1px solid var(--rule)}
+.theme button{display:grid;place-items:center;width:30px;height:26px;border:0;border-radius:6px;background:none;cursor:pointer;color:var(--muted)}
+.theme button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--rule)}
+
+/* ---- layout ---- */
+/* --split is the width the reader dragged to. The clamp keeps the map at 360px or more and the detail at 420px or more. */
+.main{min-height:0;display:grid;grid-template-columns:clamp(360px,var(--split,41.667%),calc(100% - 421px)) 1px minmax(0,1fr)}
+.split{position:relative;z-index:2;background:var(--rule);cursor:col-resize;touch-action:none;-webkit-user-select:none;user-select:none}
+.split::before{content:"";position:absolute;inset:0 -6px 0 -4px}
+.split::after{content:"";position:absolute;inset:0 -1px;background:var(--ink);opacity:0;transition:opacity .15s}
+.split:hover::after,.split:active::after,.split:focus-visible::after{opacity:1}
+.split:focus-visible{outline:none}
+@media (pointer:coarse){.split::before{inset:0 -14px}}
+.pane-tree{min-height:0;min-width:0;display:flex;flex-direction:column}
+.pane-detail{container-type:inline-size;min-height:0;min-width:0;overflow:auto;background:var(--surface);display:flex;flex-direction:column}
+
+/* ---- tools and legend around the map ---- */
+.tools{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:10px 12px 10px 14px}
+.search{flex:1 1 160px;min-width:120px;padding:6px 11px 5px;border-radius:8px;border:1px solid var(--rule);background:var(--surface)}
+.search::placeholder{color:var(--muted)}
+.ghost{background:none;border:0;padding:5px 7px 4px;border-radius:6px;cursor:pointer;color:var(--muted);font-size:13px}
+.ghost:hover{color:var(--ink);background:var(--surface)}
+.foot{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:8px 14px;border-top:1px solid var(--rule)}
+.legend{display:flex;flex-wrap:wrap;gap:2px 4px}
+.lg{display:inline-flex;align-items:center;gap:6px;padding:4px 8px 3px 6px;border:0;border-radius:6px;background:none;cursor:pointer;font-size:13px;--line:var(--ink)}
+.lg:hover{background:var(--surface)}
+.lg[aria-pressed="false"]{opacity:.4;text-decoration:line-through}
+.lg .n{color:var(--muted);font-variant-numeric:tabular-nums}
+.keys{font-size:12.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px}
+kbd{font:600 11.5px/1.4 var(--font-mono);padding:1px 5px 0;border:1px solid var(--rule);border-radius:4px;background:var(--surface);color:var(--ink)}
+
+/* ---- the line map ---- */
+.tree{flex:1;min-height:0;overflow:auto;padding:4px 10px 28px}
+.row,.kid{display:flex;align-items:stretch;position:relative;border-radius:6px;cursor:pointer;padding-left:3px;}
+.row{min-height:40px}
+.row:hover,.kid:hover{background:color-mix(in srgb,var(--line) 9%,transparent)}
+.row[aria-selected="true"]{background:color-mix(in srgb,var(--line) 15%,transparent);box-shadow:inset 3px 0 0 var(--line)}
+.row:focus-visible{outline:2px solid var(--line);outline-offset:-2px}
+.row.dim{opacity:.28}
+.row.root{min-height:42px}
+.row.root:not(:first-child){margin-top:18px}
+.row.flash{animation:flash 1.1s ease-out}
+@keyframes flash{from{background:color-mix(in srgb,var(--line) 45%,transparent)}}
+.g,.stn{position:relative;flex:0 0 28px}
+.g.v::before,.g.t::before,.stn.open::before{content:"";position:absolute;left:12.5px;top:0;bottom:0;width:3px;background:var(--line)}
+.stn.open::before{top:20px}
+.g.t::after,.g.l::after{content:"";position:absolute;left:12.5px;top:0;width:24px;height:21.5px;border:solid var(--line);border-width:0 0 3px 3px;border-bottom-left-radius:12px}
+.dot{position:absolute;z-index:1;left:6px;top:12px;width:16px;height:16px;border-radius:50%;border:3px solid var(--line);background:var(--surface)}
+.dot.inline{position:static;display:inline-block;flex:none}
+[data-change="new"]>.dot{background:var(--line)}
+[data-change="modified"]>.dot{background:linear-gradient(90deg,var(--line) 50%,var(--surface) 50%)}
+[data-change="removed"]>.dot{background:linear-gradient(135deg,var(--surface) 40%,var(--line) 40%,var(--line) 60%,var(--surface) 60%)}
+.bul{display:inline-block;flex:none;width:24px;height:24px;border-radius:7px;background:var(--line);color:var(--on-line);font:800 13.5px/25px var(--font-display);text-align:center;font-variant-numeric:tabular-nums}
+.stn>.bul{position:absolute;z-index:1;left:2px;top:8px}
+.bul.sm{width:20px;height:20px;border-radius:6px;font-size:12px;line-height:21px}
+.bul[data-change="modified"],.bul[data-change="removed"]{background:var(--surface);color:var(--line);box-shadow:inset 0 0 0 3px var(--line)}
+.x>.g.t::after,.x>.g.l::after{border-style:dashed}
+.x .dot{background:radial-gradient(circle,var(--oline) 0 3px,var(--surface) 3.6px)}
+.row.unm{--line:var(--warn-ink);margin-top:18px;background:var(--warn-bg);color:var(--warn-ink)}
+.row.unm .dot{left:7px;top:13px;width:14px;height:14px;border-radius:3px;transform:rotate(45deg);background:var(--warn-ink)}
+.lbl{flex:1;min-width:0;padding:9px 8px 8px 4px;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+.ttl{font-weight:600;overflow-wrap:anywhere}
+.row.root .ttl{font:800 17px/1.3 var(--font-display)}
+.c-reused .ttl,.x .ttl{font-weight:400}
+.row.done .ttl{color:var(--muted)}
+.knd{color:var(--muted);font-size:12.5px}
+.knd b{font-weight:600;color:var(--oline)}
+.rt{flex:none;min-width:58px;text-align:right;padding:10px 2px 0 6px;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pl{color:var(--add-ink)} .mi{color:var(--del-ink)}
+.ck{flex:0 0 18px;padding-top:9px;color:var(--add-ink);font-weight:800;text-align:center}
+.tw{flex:none;min-width:26px;height:40px;display:inline-flex;align-items:center;justify-content:center;gap:3px;background:none;border:0;padding:0 5px;cursor:pointer;color:var(--muted);border-radius:6px;font-size:12px;font-variant-numeric:tabular-nums}
+button.tw:hover{color:var(--ink)}
+.tw svg{transition:transform .15s}
+.tw[aria-expanded="false"] svg{transform:rotate(-90deg)}
+
+/* ---- detail: the station ---- */
+.detail{flex:1;width:100%;max-width:1040px;padding:18px 28px 32px;--line:var(--ink)}
+.back{display:none}
+.crumbs{display:flex;flex-wrap:wrap;gap:3px 7px;align-items:center;font-size:13px;color:var(--muted);min-height:22px}
+.crumbs button{background:none;border:0;padding:0;cursor:pointer;color:inherit;text-align:left}
+.crumbs button:hover{color:var(--ink);text-decoration:underline}
+.plate{border-top:6px solid var(--line);margin:10px 0 16px;padding-top:14px}
+.plate h1{font:800 29px/1.12 var(--font-display);margin:0 0 9px;text-wrap:balance;overflow-wrap:anywhere}
+.facts{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;font-size:14px;color:var(--muted)}
+.facts .rt{min-width:0;padding:0;font-size:inherit}
+.state{display:inline-flex;align-items:center;gap:7px;font-weight:600;color:var(--ink)}
+.ok{color:var(--add-ink);font-weight:600}
+.sum{font-size:16.5px;line-height:1.55;max-width:68ch;margin:0 0 16px}
+.note{max-width:68ch;margin:0 0 16px;padding:10px 14px 9px;border-left:3px solid var(--line);background:color-mix(in srgb,var(--line) 7%,transparent);border-radius:0 6px 6px 0}
+.note.warn{border-color:var(--warn-ink);background:var(--warn-bg);color:var(--warn-ink)}
+h2.sec{font:600 13.5px/1.2 var(--font-body);color:var(--muted);margin:24px 0 6px}
+.kids,.users{max-width:68ch}
+.kid{width:100%;min-height:38px;padding:0;border:0;background:none;text-align:left}
+.kid .lbl{padding:8px 8px 7px 4px}
+.kid .rt{padding-top:9px}
+.kid.flat{align-items:center;gap:10px;padding:0 0 0 6px}
+.file{border:1px solid var(--rule);border-radius:6px;overflow:hidden;margin:0 0 16px;background:var(--code-bg)}
+.fh{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline;padding:8px 12px 6px;background:var(--surface);border-bottom:1px solid var(--rule);font-size:13px}
+.fp{font:400 12.5px/1.5 var(--font-mono);color:var(--muted);overflow-wrap:anywhere}
+.fp b{font-weight:600;color:var(--ink)}
+.fh .sp{flex:1}
+.fh .st{color:var(--muted)}
+.fh .rt{min-width:0;padding:0;font-size:inherit}
+.hh{font:400 12px/1.5 var(--font-mono);color:var(--muted);padding:4px 12px 3px;background:color-mix(in srgb,var(--rule) 38%,transparent);overflow-wrap:anywhere}
+.hunk+.hunk{border-top:1px solid var(--rule)}
+.scroll{overflow-x:auto}
+.scroll.allnew{border-left:3px solid var(--add-ink)}
+table.code{border-collapse:collapse;min-width:100%;font:400 12.5px/1.62 var(--font-mono);tab-size:2}
+.code td{padding:0 8px;white-space:pre;vertical-align:top}
+.code tr:first-child td{padding-top:5px} .code tr:last-child td{padding-bottom:5px}
+.code .ln{width:1%;min-width:38px;text-align:right;color:var(--muted);user-select:none;font-variant-numeric:tabular-nums;opacity:.75}
+.code .sg{width:1%;padding:0 2px 0 6px;user-select:none;font-weight:600}
+.code tr.add{background:var(--add-bg)} .code tr.add .sg{color:var(--add-ink)}
+.code tr.del{background:var(--del-bg)} .code tr.del .sg{color:var(--del-ink)}
+.code tr.meta td{color:var(--muted);font-style:italic}
+.allnew .code tr.add{background:none}
+.allnew .code td.ln:first-child,.allnew .code td.sg{display:none}
+.tk-k{color:var(--tk-k)} .tk-s{color:var(--tk-s)} .tk-n{color:var(--tk-n)} .tk-t{color:var(--tk-t)} .tk-c{color:var(--tk-c);font-style:italic}
+.empty{padding:10px 12px;color:var(--muted);font-size:13px}
+.acts{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 28px;background:var(--surface);border-top:1px solid var(--rule)}
+.btn{font-weight:600;padding:8px 14px 6px;border-radius:8px;border:1px solid var(--rule);background:var(--surface);cursor:pointer}
+.btn:hover:not(:disabled){border-color:var(--muted)}
+.btn.pri{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.btn:disabled{opacity:.35;cursor:default}
+.btn.nav{display:flex;flex-direction:column;justify-content:center;max-width:250px;padding:5px 12px 3px;text-align:left;font-size:13px;line-height:1.3}
+.btn.nav.next{text-align:right}
+.btn.nav small{font-size:11.5px;font-weight:400;color:var(--muted)}
+.btn.nav span{overflow-wrap:anywhere}
+.acts .sp{flex:1}
+@container (max-width:560px){
+  .acts{display:grid;grid-template-columns:1fr 1fr}
+  .acts>:first-child{grid-column:1/-1}
+  .acts .sp,.btn.nav span{display:none}
+  .btn.nav{max-width:none;padding-block:8px 6px}
+}
+.blank{padding:40px 28px;max-width:60ch;font-size:16px}
+
+@media (max-width:860px){
+  .top{padding:10px 16px;gap:8px 14px}
+  .brand{border:0;padding:0}
+  .pr{flex-basis:100%;order:3}
+  .prog{align-items:flex-start;order:4}
+  .theme{margin-left:auto}
+  .main{grid-template-columns:minmax(0,1fr)}
+  .split,.pane-detail{display:none}
+  body.show-detail .pane-tree{display:none}
+  body.show-detail .pane-detail{display:flex}
+  .back{display:inline-block;position:sticky;top:10px;z-index:2;margin:0 0 14px}
+  .detail{padding:16px 16px 24px}
+  .acts{padding:10px 16px}
+  .plate h1{font-size:23px}
+  .keys,.btn.nav span{display:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top" id="top"></header>
+  <div class="main" id="main">
+    <section class="pane-tree" id="pane-tree">
+      <div class="tools" id="tools"></div>
+      <div class="tree" id="tree" role="tree"></div>
+      <div class="foot" id="foot"></div>
+    </section>
+    <div class="split" id="split" role="separator" aria-orientation="vertical" aria-controls="pane-tree" tabindex="0"></div>
+    <section class="pane-detail" id="pane-detail">
+      <article class="detail" id="detail"></article>
+      <footer class="acts" id="acts"></footer>
+    </section>
+  </div>
+</div>
+<script>window.__PRM__ = {"lang":"en","label":"Sample data","generatedAt":"2026-12-17T02:27:09.352Z","pr":{"number":null,"title":"feat: orders list page and CSV export","url":null,"repoUrl":null,"headSha":"557c2c99f0ef0884e35ee380f881a9823baa4866","baseRef":"main","headRef":"feat/orders-page"},"map":{"roots":["orders-page","export-csv"],"nodes":{"orders-page":{"id":"orders-page","title":"Orders list page","summary":"New page at /orders that lists orders with status and date-range filters. It replaces the placeholder page that only showed a line of text.","kind":"feature","change":"new","refs":[],"children":[{"type":"own","id":"route-orders"},{"type":"own","id":"orders-page-view"},{"type":"own","id":"legacy-orders-page"},{"type":"own","id":"orders-page-test"}]},"route-orders":{"id":"route-orders","title":"Point /orders at the new page","summary":"The /orders route now renders OrdersPage. The LegacyOrdersPage import is dropped from the route list.","kind":"config","change":"modified","refs":[{"path":"src/routes.tsx","hunkIds":["src/routes.tsx#1"]}],"children":[]},"orders-page-view":{"id":"orders-page-view","title":"OrdersPage wires filter, table and pagination","summary":"Holds the filter and page number and passes them to useOrders. Changing the filter resets pagination to page 1. Page size is fixed at 25 rows.","kind":"page","change":"new","refs":[{"path":"src/pages/orders/OrdersPage.tsx","hunkIds":["src/pages/orders/OrdersPage.tsx#1"]}],"children":[{"type":"own","id":"order-filter-bar"},{"type":"own","id":"order-table"},{"type":"own","id":"pagination"},{"type":"own","id":"use-orders"}]},"order-filter-bar":{"id":"order-filter-bar","title":"OrderFilterBar: pick status and date range","summary":"A controlled form with no submit. Every change goes straight to the page through onChange, so the list updates immediately.","kind":"component","change":"new","refs":[{"path":"src/pages/orders/OrderFilterBar.tsx","hunkIds":["src/pages/orders/OrderFilterBar.tsx#1"]}],"children":[{"type":"own","id":"date-range-picker"}]},"date-range-picker":{"id":"date-range-picker","title":"DateRangePicker","summary":"The app's date-range picker, used as is with value and onChange.","kind":"component","change":"reused","refs":[{"path":"src/components/DateRangePicker.tsx","lines":[12,21]}],"children":[]},"order-table":{"id":"order-table","title":"OrderTable: columns and formatting","summary":"Defines five columns on top of DataTable. Totals are formatted as Rupiah with no decimals and timestamps use the id-ID locale.","kind":"component","change":"new","refs":[{"path":"src/pages/orders/OrderTable.tsx","hunkIds":["src/pages/orders/OrderTable.tsx#1"]}],"children":[{"type":"own","id":"data-table"},{"type":"own","id":"status-badge"}]},"data-table":{"id":"data-table","title":"DataTable","summary":"The app's generic table. OrderTable only supplies columns, rows, rowKey and the empty-state text.","kind":"component","change":"reused","refs":[{"path":"src/components/DataTable.tsx","lines":[17,21]}],"children":[]},"status-badge":{"id":"status-badge","title":"StatusBadge learns the refunded status","summary":"Adds a label and a colour for refunded. Both maps are typed Record\u003cOrderStatus, string>, so a new status without a label fails at compile time.","kind":"component","change":"modified","refs":[{"path":"src/components/StatusBadge.tsx","hunkIds":["src/components/StatusBadge.tsx#1","src/components/StatusBadge.tsx#2"]}],"children":[{"type":"own","id":"order-status-type"}]},"order-status-type":{"id":"order-status-type","title":"OrderStatus gains the value refunded","summary":"The order status union grows by one value. Every place that maps over statuses has to handle it.","kind":"type","change":"modified","refs":[{"path":"src/api/orders.ts","hunkIds":["src/api/orders.ts#1"]}],"children":[]},"pagination":{"id":"pagination","title":"Pagination","summary":"Existing page navigation. Takes page, pageCount and onPageChange.","kind":"component","change":"reused","refs":[{"path":"src/components/Pagination.tsx","lines":[7,21]}],"children":[]},"use-orders":{"id":"use-orders","title":"useOrders fetches orders for the current filter","summary":"New hook that calls fetchOrders whenever the filter or page changes. The previous request is aborted with AbortController so a late response cannot overwrite a newer one.","kind":"hook","change":"new","refs":[{"path":"src/hooks/useOrders.ts","hunkIds":["src/hooks/useOrders.ts#1"]}],"children":[{"type":"own","id":"fetch-orders"}]},"fetch-orders":{"id":"fetch-orders","title":"fetchOrders calls GET /orders","summary":"New API function with its parameter and result types. All parameters are sent as the query string.","kind":"api","change":"new","refs":[{"path":"src/api/orders.ts","hunkIds":["src/api/orders.ts#2"]}],"children":[{"type":"own","id":"api-client"}]},"api-client":{"id":"api-client","title":"apiGet","summary":"Shared HTTP client. Undefined query values are skipped, so status is not sent when the filter is set to all statuses.","kind":"util","change":"reused","refs":[{"path":"src/lib/apiClient.ts","lines":[8,27]}],"children":[]},"legacy-orders-page":{"id":"legacy-orders-page","title":"Remove the old placeholder page","summary":"Nothing references LegacyOrdersPage once the route moves, so the file is deleted.","kind":"page","change":"removed","refs":[{"path":"src/pages/LegacyOrdersPage.tsx","hunkIds":["src/pages/LegacyOrdersPage.tsx#1"]}],"children":[]},"orders-page-test":{"id":"orders-page-test","title":"OrdersPage test","summary":"One render test with useOrders mocked. It checks only the order row and the refunded label; filtering and pagination are not covered.","kind":"test","change":"new","refs":[{"path":"src/pages/orders/OrdersPage.test.tsx","hunkIds":["src/pages/orders/OrdersPage.test.tsx#1"]}],"children":[]},"export-csv":{"id":"export-csv","title":"Export orders to CSV","summary":"A button in the orders page header that downloads the orders matching the active filter as a CSV file.","kind":"feature","change":"new","refs":[],"children":[{"type":"own","id":"export-button"},{"type":"xref","id":"orders-page-view","note":"the button is mounted in the page header"}]},"export-button":{"id":"export-button","title":"ExportButton fetches the data, then downloads it","summary":"On click it refetches orders with the same filter and pageSize 1000, converts them to CSV and triggers a download through a temporary link. Results beyond 1000 rows are cut off without notice.","kind":"component","change":"new","refs":[{"path":"src/pages/orders/ExportButton.tsx","hunkIds":["src/pages/orders/ExportButton.tsx#1"]}],"children":[{"type":"own","id":"button"},{"type":"xref","id":"fetch-orders","note":"called directly, not through useOrders"},{"type":"own","id":"to-csv"}]},"button":{"id":"button","title":"Button","summary":"The app's base button. The busy prop disables it while the export runs.","kind":"component","change":"reused","refs":[{"path":"src/components/Button.tsx","lines":[8,14]}],"children":[]},"to-csv":{"id":"to-csv","title":"toCsv builds the CSV text","summary":"New generic util. Cells containing a comma, quote or newline are wrapped in quotes, and rows are joined with CRLF.","kind":"util","change":"new","refs":[{"path":"src/utils/csv.ts","hunkIds":["src/utils/csv.ts#1"]}],"children":[{"type":"own","id":"csv-test"}]},"csv-test":{"id":"csv-test","title":"toCsv tests","summary":"Two cases: basic output, and a cell that needs quoting.","kind":"test","change":"new","refs":[{"path":"src/utils/csv.test.ts","hunkIds":["src/utils/csv.test.ts#1"]}],"children":[]}},"unmapped":["src/styles/tokens.css#1"]},"files":{"src/api/orders.ts":{"status":"modified","anchor":"471259075281cf3203e6c61dcf4259f2c1ac453e16fb963eba0eaf238a3cf167","additions":18,"deletions":1},"src/components/StatusBadge.tsx":{"status":"modified","anchor":"ad6b22e3ad0ea7352611ff13665f91e73264f63164e0251d975b92425cfe7043","additions":2,"deletions":0},"src/hooks/useOrders.ts":{"status":"added","anchor":"020d66605cb6a0cd8388416faab6764cac3d5b713f7caea76b62229f4e70e8f7","additions":29,"deletions":0},"src/pages/LegacyOrdersPage.tsx":{"status":"deleted","anchor":"c530e933b823f4eaa50a0a38448bfaed9e6bb85ea6b6edb309c2af8eb128808a","additions":0,"deletions":8},"src/pages/orders/ExportButton.tsx":{"status":"added","anchor":"c1cea3962ee547d03cfc5e582ff8463a8f74c28de5f7e3bdedce48bb2c5d3d19","additions":38,"deletions":0},"src/pages/orders/OrderFilterBar.tsx":{"status":"added","anchor":"0561598ad2b6e8498bb7d6f8ed32e24e93115abef1fbbf4adc48cd37f8bee88c","additions":42,"deletions":0},"src/pages/orders/OrderTable.tsx":{"status":"added","anchor":"3c7a3d1cb2bee481254c0b7e587422fc0ee5a4ec44e00341bda19a5ee60cfc99","additions":25,"deletions":0},"src/pages/orders/OrdersPage.test.tsx":{"status":"added","anchor":"a8c9f4ce63499b5a30fc7da93dc73b0302d69c5f0f0d15f31c63ef43a61f3149","additions":22,"deletions":0},"src/pages/orders/OrdersPage.tsx":{"status":"added","anchor":"e56d3aafb3f1663a4d75deee2c0fe1e1f4290b4dc38c2ec735301217c879c8f3","additions":45,"deletions":0},"src/routes.tsx":{"status":"modified","anchor":"e12ee6c548fccc19335a7840f601df2ce3a5d5dfe8abd95ced414565bec45b69","additions":2,"deletions":2},"src/styles/tokens.css":{"status":"modified","anchor":"5f8d0b5da7689d829c73fb9d89ccd5cd11e4a9d5ea7ae8624454ea8e870a5ab7","additions":1,"deletions":1},"src/utils/csv.test.ts":{"status":"added","anchor":"659316a0c92e9f5e30a7f43a0656eaa7a83b3c2e10e9d90f1b423852dd2e7fc4","additions":20,"deletions":0},"src/utils/csv.ts":{"status":"added","anchor":"e594c3672c26eeeb811848bd1126cf673fb28e5f37abcbf95fd98475127733e6","additions":17,"deletions":0}},"hunks":{"src/api/orders.ts#1":{"path":"src/api/orders.ts","id":"src/api/orders.ts#1","header":"@@ -1,6 +1,6 @@","oldStart":1,"oldLines":6,"newStart":1,"newLines":6,"additions":1,"deletions":1,"lines":[" import { apiGet } from \"../lib/apiClient\";"," ","-export type OrderStatus = \"pending\" | \"paid\" | \"shipped\" | \"cancelled\";","+export type OrderStatus = \"pending\" | \"paid\" | \"shipped\" | \"cancelled\" | \"refunded\";"," "," export interface Order {","   id: string;"]},"src/api/orders.ts#2":{"path":"src/api/orders.ts","id":"src/api/orders.ts#2","header":"@@ -13,3 +13,20 @@ export interface Order {","oldStart":13,"oldLines":3,"newStart":13,"newLines":20,"additions":17,"deletions":0,"lines":[" export function fetchOrderById(id: string, signal?: AbortSignal): Promise\u003cOrder> {","   return apiGet\u003cOrder>(\"/orders/\" + id, { signal });"," }","+","+export interface OrderListParams {","+  status?: OrderStatus;","+  from: string;","+  to: string;","+  page: number;","+  pageSize: number;","+}","+","+export interface OrderListResult {","+  items: Order[];","+  total: number;","+}","+","+export function fetchOrders(params: OrderListParams, signal?: AbortSignal): Promise\u003cOrderListResult> {","+  return apiGet\u003cOrderListResult>(\"/orders\", { query: { ...params }, signal });","+}"]},"src/components/StatusBadge.tsx#1":{"path":"src/components/StatusBadge.tsx","id":"src/components/StatusBadge.tsx#1","header":"@@ -5,6 +5,7 @@ const LABELS: Record\u003cOrderStatus, string> = {","oldStart":5,"oldLines":6,"newStart":5,"newLines":7,"additions":1,"deletions":0,"lines":["   paid: \"Dibayar\",","   shipped: \"Dikirim\",","   cancelled: \"Dibatalkan\",","+  refunded: \"Dikembalikan\","," };"," "," const TONES: Record\u003cOrderStatus, string> = {"]},"src/components/StatusBadge.tsx#2":{"path":"src/components/StatusBadge.tsx","id":"src/components/StatusBadge.tsx#2","header":"@@ -12,6 +13,7 @@ const TONES: Record\u003cOrderStatus, string> = {","oldStart":12,"oldLines":6,"newStart":13,"newLines":7,"additions":1,"deletions":0,"lines":["   paid: \"badge badge-green\",","   shipped: \"badge badge-blue\",","   cancelled: \"badge badge-gray\",","+  refunded: \"badge badge-violet\","," };"," "," export function StatusBadge({ status }: { status: OrderStatus }) {"]},"src/hooks/useOrders.ts#1":{"path":"src/hooks/useOrders.ts","id":"src/hooks/useOrders.ts#1","header":"@@ -0,0 +1,29 @@","oldStart":0,"oldLines":0,"newStart":1,"newLines":29,"additions":29,"deletions":0,"lines":["+import { useEffect, useState } from \"react\";","+import { fetchOrders, type Order, type OrderListParams } from \"../api/orders\";","+","+interface UseOrdersResult {","+  orders: Order[];","+  total: number;","+  loading: boolean;","+  error: string | null;","+}","+","+export function useOrders(params: OrderListParams): UseOrdersResult {","+  const [state, setState] = useState\u003cUseOrdersResult>({ orders: [], total: 0, loading: true, error: null });","+  const { status, from, to, page, pageSize } = params;","+","+  useEffect(() => {","+    const controller = new AbortController();","+    setState((current) => ({ ...current, loading: true, error: null }));","+    fetchOrders({ status, from, to, page, pageSize }, controller.signal)","+      .then((result) => setState({ orders: result.items, total: result.total, loading: false, error: null }))","+      .catch((cause: unknown) => {","+        if (controller.signal.aborted) return;","+        const message = cause instanceof Error ? cause.message : \"Gagal memuat pesanan\";","+        setState({ orders: [], total: 0, loading: false, error: message });","+      });","+    return () => controller.abort();","+  }, [status, from, to, page, pageSize]);","+","+  return state;","+}"]},"src/pages/LegacyOrdersPage.tsx#1":{"path":"src/pages/LegacyOrdersPage.tsx","id":"src/pages/LegacyOrdersPage.tsx#1","header":"@@ -1,8 +0,0 @@","oldStart":1,"oldLines":8,"newStart":0,"newLines":0,"additions":0,"deletions":8,"lines":["-export function LegacyOrdersPage() {","-  return (","-    \u003cmain>","-      \u003ch1>Pesanan\u003c/h1>","-      \u003cp>Daftar pesanan belum tersedia. Gunakan laporan mingguan untuk sementara.\u003c/p>","-    \u003c/main>","-  );","-}"]},"src/pages/orders/ExportButton.tsx#1":{"path":"src/pages/orders/ExportButton.tsx","id":"src/pages/orders/ExportButton.tsx#1","header":"@@ -0,0 +1,38 @@","oldStart":0,"oldLines":0,"newStart":1,"newLines":38,"additions":38,"deletions":0,"lines":["+import { useState } from \"react\";","+import { fetchOrders, type OrderListParams } from \"../../api/orders\";","+import { Button } from \"../../components/Button\";","+import { toCsv } from \"../../utils/csv\";","+","+const EXPORT_PAGE_SIZE = 1000;","+","+export function ExportButton({ params }: { params: Omit\u003cOrderListParams, \"page\" | \"pageSize\"> }) {","+  const [busy, setBusy] = useState(false);","+","+  async function handleClick() {","+    setBusy(true);","+    try {","+      const result = await fetchOrders({ ...params, page: 1, pageSize: EXPORT_PAGE_SIZE });","+      const csv = toCsv(result.items, [","+        { header: \"No. pesanan\", value: (order) => order.id },","+        { header: \"Pelanggan\", value: (order) => order.customerName },","+        { header: \"Status\", value: (order) => order.status },","+        { header: \"Total\", value: (order) => order.total },","+        { header: \"Dibuat\", value: (order) => order.createdAt },","+      ]);","+      const url = URL.createObjectURL(new Blob([csv], { type: \"text/csv;charset=utf-8\" }));","+      const link = document.createElement(\"a\");","+      link.href = url;","+      link.download = \"pesanan-\" + params.from + \"-\" + params.to + \".csv\";","+      link.click();","+      URL.revokeObjectURL(url);","+    } finally {","+      setBusy(false);","+    }","+  }","+","+  return (","+    \u003cButton variant=\"secondary\" busy={busy} onClick={handleClick}>","+      Ekspor CSV","+    \u003c/Button>","+  );","+}"]},"src/pages/orders/OrderFilterBar.tsx#1":{"path":"src/pages/orders/OrderFilterBar.tsx","id":"src/pages/orders/OrderFilterBar.tsx#1","header":"@@ -0,0 +1,42 @@","oldStart":0,"oldLines":0,"newStart":1,"newLines":42,"additions":42,"deletions":0,"lines":["+import type { OrderStatus } from \"../../api/orders\";","+import { DateRangePicker, type DateRange } from \"../../components/DateRangePicker\";","+","+export interface OrderFilter {","+  status: OrderStatus | \"all\";","+  range: DateRange;","+}","+","+const STATUS_OPTIONS: { value: OrderFilter[\"status\"]; label: string }[] = [","+  { value: \"all\", label: \"Semua status\" },","+  { value: \"pending\", label: \"Menunggu\" },","+  { value: \"paid\", label: \"Dibayar\" },","+  { value: \"shipped\", label: \"Dikirim\" },","+  { value: \"cancelled\", label: \"Dibatalkan\" },","+  { value: \"refunded\", label: \"Dikembalikan\" },","+];","+","+interface OrderFilterBarProps {","+  value: OrderFilter;","+  onChange: (next: OrderFilter) => void;","+}","+","+export function OrderFilterBar({ value, onChange }: OrderFilterBarProps) {","+  return (","+    \u003cform className=\"filter-bar\" onSubmit={(event) => event.preventDefault()}>","+      \u003clabel>","+        Status","+        \u003cselect","+          value={value.status}","+          onChange={(event) => onChange({ ...value, status: event.target.value as OrderFilter[\"status\"] })}","+        >","+          {STATUS_OPTIONS.map((option) => (","+            \u003coption key={option.value} value={option.value}>","+              {option.label}","+            \u003c/option>","+          ))}","+        \u003c/select>","+      \u003c/label>","+      \u003cDateRangePicker value={value.range} onChange={(range) => onChange({ ...value, range })} />","+    \u003c/form>","+  );","+}"]},"src/pages/orders/OrderTable.tsx#1":{"path":"src/pages/orders/OrderTable.tsx","id":"src/pages/orders/OrderTable.tsx#1","header":"@@ -0,0 +1,25 @@","oldStart":0,"oldLines":0,"newStart":1,"newLines":25,"additions":25,"deletions":0,"lines":["+import type { Order } from \"../../api/orders\";","+import { DataTable, type Column } from \"../../components/DataTable\";","+import { StatusBadge } from \"../../components/StatusBadge\";","+","+const currency = new Intl.NumberFormat(\"id-ID\", { style: \"currency\", currency: \"IDR\", maximumFractionDigits: 0 });","+const dateTime = new Intl.DateTimeFormat(\"id-ID\", { dateStyle: \"medium\", timeStyle: \"short\" });","+","+const COLUMNS: Column\u003cOrder>[] = [","+  { key: \"id\", header: \"No. pesanan\", render: (order) => order.id },","+  { key: \"customer\", header: \"Pelanggan\", render: (order) => order.customerName },","+  { key: \"createdAt\", header: \"Dibuat\", render: (order) => dateTime.format(new Date(order.createdAt)) },","+  { key: \"status\", header: \"Status\", render: (order) => \u003cStatusBadge status={order.status} /> },","+  { key: \"total\", header: \"Total\", align: \"right\", render: (order) => currency.format(order.total) },","+];","+","+export function OrderTable({ orders }: { orders: Order[] }) {","+  return (","+    \u003cDataTable","+      columns={COLUMNS}","+      rows={orders}","+      rowKey={(order) => order.id}","+      emptyText=\"Tidak ada pesanan pada filter ini\"","+    />","+  );","+}"]},"src/pages/orders/OrdersPage.test.tsx#1":{"path":"src/pages/orders/OrdersPage.test.tsx","id":"src/pages/orders/OrdersPage.test.tsx#1","header":"@@ -0,0 +1,22 @@","oldStart":0,"oldLines":0,"newStart":1,"newLines":22,"additions":22,"deletions":0,"lines":["+import { render, screen } from \"@testing-library/react\";","+import { describe, expect, it, vi } from \"vitest\";","+import { OrdersPage } from \"./OrdersPage\";","+","+vi.mock(\"../../hooks/useOrders\", () => ({","+  useOrders: () => ({","+    orders: [","+      { id: \"ORD-1001\", customerName: \"Ayu Lestari\", total: 250000, status: \"refunded\", createdAt: \"2026-12-01T03:00:00Z\" },","+    ],","+    total: 1,","+    loading: false,","+    error: null,","+  }),","+}));","+","+describe(\"OrdersPage\", () => {","+  it(\"menampilkan pesanan beserta status refunded\", () => {","+    render(\u003cOrdersPage />);","+    expect(screen.getByText(\"ORD-1001\")).toBeTruthy();","+    expect(screen.getByText(\"Dikembalikan\")).toBeTruthy();","+  });","+});"]},"src/pages/orders/OrdersPage.tsx#1":{"path":"src/pages/orders/OrdersPage.tsx","id":"src/pages/orders/OrdersPage.tsx#1","header":"@@ -0,0 +1,45 @@","oldStart":0,"oldLines":0,"newStart":1,"newLines":45,"additions":45,"deletions":0,"lines":["+import { useState } from \"react\";","+import { Pagination } from \"../../components/Pagination\";","+import { useOrders } from \"../../hooks/useOrders\";","+import { ExportButton } from \"./ExportButton\";","+import { OrderFilterBar, type OrderFilter } from \"./OrderFilterBar\";","+import { OrderTable } from \"./OrderTable\";","+","+const PAGE_SIZE = 25;","+","+function today(offsetDays = 0): string {","+  const date = new Date();","+  date.setDate(date.getDate() + offsetDays);","+  return date.toISOString().slice(0, 10);","+}","+","+export function OrdersPage() {","+  const [filter, setFilter] = useState\u003cOrderFilter>({ status: \"all\", range: { from: today(-30), to: today() } });","+  const [page, setPage] = useState(1);","+","+  const query = {","+    status: filter.status === \"all\" ? undefined : filter.status,","+    from: filter.range.from,","+    to: filter.range.to,","+  };","+  const { orders, total, loading, error } = useOrders({ ...query, page, pageSize: PAGE_SIZE });","+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));","+","+  function handleFilterChange(next: OrderFilter) {","+    setFilter(next);","+    setPage(1);","+  }","+","+  return (","+    \u003cmain className=\"orders-page\">","+      \u003cheader className=\"page-header\">","+        \u003ch1>Pesanan\u003c/h1>","+        \u003cExportButton params={query} />","+      \u003c/header>","+      \u003cOrderFilterBar value={filter} onChange={handleFilterChange} />","+      {error ? \u003cp role=\"alert\">{error}\u003c/p> : null}","+      {loading ? \u003cp>Memuat pesanan…\u003c/p> : \u003cOrderTable orders={orders} />}","+      \u003cPagination page={page} pageCount={pageCount} onPageChange={setPage} />","+    \u003c/main>","+  );","+}"]},"src/routes.tsx#1":{"path":"src/routes.tsx","id":"src/routes.tsx#1","header":"@@ -1,9 +1,9 @@","oldStart":1,"oldLines":9,"newStart":1,"newLines":9,"additions":2,"deletions":2,"lines":[" import { DashboardPage } from \"./pages/DashboardPage\";","-import { LegacyOrdersPage } from \"./pages/LegacyOrdersPage\";","+import { OrdersPage } from \"./pages/orders/OrdersPage\";"," import { ProductsPage } from \"./pages/ProductsPage\";"," "," export const routes = [","   { path: \"/\", label: \"Dasbor\", element: \u003cDashboardPage /> },","   { path: \"/products\", label: \"Produk\", element: \u003cProductsPage /> },","-  { path: \"/orders\", label: \"Pesanan\", element: \u003cLegacyOrdersPage /> },","+  { path: \"/orders\", label: \"Pesanan\", element: \u003cOrdersPage /> },"," ];"]},"src/styles/tokens.css#1":{"path":"src/styles/tokens.css","id":"src/styles/tokens.css#1","header":"@@ -2,6 +2,6 @@","oldStart":2,"oldLines":6,"newStart":2,"newLines":6,"additions":1,"deletions":1,"lines":["   --color-text: #1b1f24;","   --color-muted: #5f6b7a;","   --color-border: #d8dee6;","-  --radius-control: 6px;","+  --radius-control: 8px;","   --space-row: 12px;"," }"]},"src/utils/csv.test.ts#1":{"path":"src/utils/csv.test.ts","id":"src/utils/csv.test.ts#1","header":"@@ -0,0 +1,20 @@","oldStart":0,"oldLines":0,"newStart":1,"newLines":20,"additions":20,"deletions":0,"lines":["+import { describe, expect, it } from \"vitest\";","+import { toCsv } from \"./csv\";","+","+describe(\"toCsv\", () => {","+  it(\"menulis header lalu satu baris per data\", () => {","+    const csv = toCsv(","+      [{ name: \"Ayu\", total: 2 }],","+      [","+        { header: \"Nama\", value: (row) => row.name },","+        { header: \"Total\", value: (row) => row.total },","+      ],","+    );","+    expect(csv).toBe(\"Nama,Total\\r\\nAyu,2\");","+  });","+","+  it(\"mengapit sel yang berisi koma atau tanda kutip\", () => {","+    const csv = toCsv([{ name: 'Toko \"Maju\", Tbk' }], [{ header: \"Nama\", value: (row) => row.name }]);","+    expect(csv).toBe('Nama\\r\\n\"Toko \"\"Maju\"\", Tbk\"');","+  });","+});"]},"src/utils/csv.ts#1":{"path":"src/utils/csv.ts","id":"src/utils/csv.ts#1","header":"@@ -0,0 +1,17 @@","oldStart":0,"oldLines":0,"newStart":1,"newLines":17,"additions":17,"deletions":0,"lines":["+export interface CsvColumn\u003cRow> {","+  header: string;","+  value: (row: Row) => string | number;","+}","+","+function escapeCell(value: string | number): string {","+  const text = String(value);","+  return /[\",\\n]/.test(text) ? '\"' + text.replace(/\"/g, '\"\"') + '\"' : text;","+}","+","+export function toCsv\u003cRow>(rows: Row[], columns: CsvColumn\u003cRow>[]): string {","+  const lines = [columns.map((column) => escapeCell(column.header)).join(\",\")];","+  for (const row of rows) {","+    lines.push(columns.map((column) => escapeCell(column.value(row))).join(\",\"));","+  }","+  return lines.join(\"\\r\\n\");","+}"]}},"snippets":{"date-range-picker":{"0":{"start":12,"lines":["export function DateRangePicker({ value, onChange, label = \"Rentang tanggal\" }: DateRangePickerProps) {","  return (","    \u003cfieldset className=\"date-range\">","      \u003clegend>{label}\u003c/legend>","      \u003cinput type=\"date\" value={value.from} max={value.to} onChange={(event) => onChange({ ...value, from: event.target.value })} />","      \u003cspan aria-hidden=\"true\">s.d.\u003c/span>","      \u003cinput type=\"date\" value={value.to} min={value.from} onChange={(event) => onChange({ ...value, to: event.target.value })} />","    \u003c/fieldset>","  );","}"],"more":0}},"data-table":{"0":{"start":17,"lines":["export function DataTable\u003cRow>({ columns, rows, rowKey, emptyText = \"Tidak ada data\" }: DataTableProps\u003cRow>) {","  if (rows.length === 0) {","    return \u003cp className=\"table-empty\">{emptyText}\u003c/p>;","  }","  return ("],"more":0}},"pagination":{"0":{"start":7,"lines":["export function Pagination({ page, pageCount, onPageChange }: PaginationProps) {","  return (","    \u003cnav className=\"pagination\" aria-label=\"Halaman\">","      \u003cbutton type=\"button\" disabled={page \u003c= 1} onClick={() => onPageChange(page - 1)}>","        Sebelumnya","      \u003c/button>","      \u003cspan>","        {page} / {pageCount}","      \u003c/span>","      \u003cbutton type=\"button\" disabled={page >= pageCount} onClick={() => onPageChange(page + 1)}>","        Berikutnya","      \u003c/button>","    \u003c/nav>","  );","}"],"more":0}},"api-client":{"0":{"start":8,"lines":["function toQuery(query: RequestOptions[\"query\"]): string {","  if (!query) return \"\";","  const params = new URLSearchParams();","  for (const [key, value] of Object.entries(query)) {","    if (value !== undefined) params.set(key, String(value));","  }","  const text = params.toString();","  return text ? \"?\" + text : \"\";","}","","export async function apiGet\u003cT>(path: string, options: RequestOptions = {}): Promise\u003cT> {","  const response = await fetch(BASE_URL + path + toQuery(options.query), {","    signal: options.signal,","    headers: { Accept: \"application/json\" },","  });","  if (!response.ok) {","    throw new Error(\"Request failed: \" + response.status);","  }","  return (await response.json()) as T;","}"],"more":0}},"button":{"0":{"start":8,"lines":["export function Button({ variant = \"primary\", busy = false, disabled, children, ...rest }: ButtonProps) {","  return (","    \u003cbutton type=\"button\" className={\"btn btn-\" + variant} disabled={disabled || busy} aria-busy={busy} {...rest}>","      {children}","    \u003c/button>","  );","}"],"more":0}}}};</script>
+<script>
+(() => {
+'use strict';
+const D = window.__PRM__;
+const byId = (id) => document.getElementById(id);
+
+// ---- text ----------------------------------------------------------------
+const STR = {
+  id: {
+    brand: 'Peta review',
+    noData: 'Halaman ini belum berisi data. Jalankan scripts/build.ts pada folder hasil collect untuk mengisinya.',
+    change: { new: 'Baru', modified: 'Diubah', reused: 'Lama', removed: 'Dihapus' },
+    changeHint: { new: 'Ditambahkan di perubahan ini', modified: 'Sudah ada, diubah di sini', reused: 'Sudah ada, tidak diubah', removed: 'Dihapus di perubahan ini' },
+    kind: { feature: 'fitur', page: 'halaman', component: 'komponen', hook: 'hook', store: 'store', api: 'API', util: 'util', type: 'tipe', style: 'gaya', config: 'konfigurasi', test: 'tes', other: 'lainnya' },
+    fileStatus: { added: 'file baru', modified: 'file diubah', deleted: 'file dihapus', renamed: 'file dipindah' },
+    unchanged: 'tidak diubah',
+    unmapped: 'Belum terpetakan',
+    unmappedSum: 'Perubahan ini ada di diff tetapi tidak masuk ke fitur mana pun. Periksa satu per satu: bisa jadi perubahan yang tidak disengaja.',
+    hunks: (n) => n + ' hunk',
+    progress: (a, b) => a + ' dari ' + b + ' hunk direview',
+    featureOf: (i, n) => 'Fitur ' + i + ' dari ' + n,
+    search: 'Cari judul atau path',
+    expandAll: 'Buka semua', collapseAll: 'Tutup semua',
+    inside: 'Di dalamnya', usedBy: 'Dipakai juga oleh', code: 'Kode',
+    livesIn: 'ada di',
+    reusedNote: 'Kode ini sudah ada sebelumnya dan tidak diubah. Cukup pahami perannya; tidak ada diff untuk direview.',
+    existingDef: 'definisi yang sudah ada',
+    lines: (a, b) => 'baris ' + a + '–' + b,
+    openGithub: 'Buka di GitHub',
+    mark: 'Tandai sudah direview, lanjut', unmark: 'Batalkan tanda',
+    prev: 'Sebelumnya', next: 'Berikutnya', back: 'Kembali ke peta',
+    synthetic: 'Perubahan tingkat file (biner, pindah nama, atau mode). Tidak ada baris untuk ditampilkan.',
+    truncated: (n) => n + ' baris berikutnya tidak ditampilkan di sini',
+    noSnippet: 'Cuplikan kode tidak disertakan.',
+    into: 'ke', reviewed: 'sudah direview', toggle: 'Buka atau tutup cabang',
+    keyMove: 'pindah', keyMark: 'tandai', keySearch: 'cari',
+    filterBy: 'Legenda. Klik untuk meredupkan atau menampilkan.',
+    theme: 'Tema', light: 'Terang', dark: 'Gelap', path: 'Jalur', split: 'Lebar peta',
+  },
+  en: {
+    brand: 'Review map',
+    noData: 'This page has no data yet. Run scripts/build.ts on the folder that collect produced.',
+    change: { new: 'New', modified: 'Modified', reused: 'Existing', removed: 'Removed' },
+    changeHint: { new: 'Added in this change', modified: 'Already existed, changed here', reused: 'Already existed, not changed', removed: 'Removed in this change' },
+    kind: { feature: 'feature', page: 'page', component: 'component', hook: 'hook', store: 'store', api: 'API', util: 'util', type: 'type', style: 'style', config: 'config', test: 'test', other: 'other' },
+    fileStatus: { added: 'new file', modified: 'file modified', deleted: 'file deleted', renamed: 'file moved' },
+    unchanged: 'not changed',
+    unmapped: 'Unmapped',
+    unmappedSum: 'These changes are in the diff but belong to no feature. Check each one: it may be an unintended change.',
+    hunks: (n) => n + (n === 1 ? ' hunk' : ' hunks'),
+    progress: (a, b) => a + ' of ' + b + ' hunks reviewed',
+    featureOf: (i, n) => 'Feature ' + i + ' of ' + n,
+    search: 'Search title or path',
+    expandAll: 'Expand all', collapseAll: 'Collapse all',
+    inside: 'Inside', usedBy: 'Also used by', code: 'Code',
+    livesIn: 'lives in',
+    reusedNote: 'This code already existed and is not changed. Understand its role; there is no diff to review.',
+    existingDef: 'existing definition',
+    lines: (a, b) => 'lines ' + a + '–' + b,
+    openGithub: 'Open on GitHub',
+    mark: 'Mark reviewed, continue', unmark: 'Unmark',
+    prev: 'Previous', next: 'Next', back: 'Back to map',
+    synthetic: 'File-level change (binary, rename, or mode). No lines to show.',
+    truncated: (n) => n + ' more lines are not shown here',
+    noSnippet: 'Code excerpt not included.',
+    into: 'into', reviewed: 'reviewed', toggle: 'Expand or collapse branch',
+    keyMove: 'move', keyMark: 'mark', keySearch: 'search',
+    filterBy: 'Legend. Click to dim or show.',
+    theme: 'Theme', light: 'Light', dark: 'Dark', path: 'Path', split: 'Map width',
+  },
+};
+
+function el(tag, attrs, ...kids) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs || {})) {
+    if (value == null || value === false) continue;
+    if (key === 'class') node.className = value;
+    else if (key === 'data') Object.assign(node.dataset, value);
+    else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value === true ? '' : value);
+  }
+  for (const kid of kids.flat(3)) {
+    if (kid == null || kid === false) continue;
+    node.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  return node;
+}
+function svg(size, shapes) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const root = document.createElementNS(NS, 'svg');
+  root.setAttribute('viewBox', '0 0 16 16'); root.setAttribute('width', size); root.setAttribute('height', size);
+  root.setAttribute('fill', 'none'); root.setAttribute('stroke', 'currentColor'); root.setAttribute('stroke-width', '1.7');
+  root.setAttribute('stroke-linecap', 'round'); root.setAttribute('stroke-linejoin', 'round'); root.setAttribute('aria-hidden', 'true');
+  for (const [tag, attrs] of shapes) {
+    const shape = document.createElementNS(NS, tag);
+    for (const [key, value] of Object.entries(attrs)) shape.setAttribute(key, value);
+    root.append(shape);
+  }
+  return root;
+}
+
+if (!D) {
+  byId('detail').append(el('p', { class: 'blank' }, STR.id.noData));
+  return;
+}
+const T = STR[D.lang] || STR.id;
+const N = D.map.nodes;
+const ROOTS = D.map.roots;
+const UNM = '__unmapped__';
+const hasUnmapped = D.map.unmapped.length > 0;
+
+// ---- index ---------------------------------------------------------------
+const parent = {}, rootIdx = {}, depth = {}, backlinks = {}, hunkOwner = {};
+const order = [];
+ROOTS.forEach((rootId, i) => (function walk(id, from, d) {
+  parent[id] = from; rootIdx[id] = i; depth[id] = d; order.push(id);
+  for (const ref of N[id].refs) for (const h of ref.hunkIds || []) hunkOwner[h] = id;
+  for (const link of N[id].children) {
+    if (link.type === 'own') walk(link.id, id, d + 1);
+    else (backlinks[link.id] = backlinks[link.id] || []).push({ from: id, note: link.note });
+  }
+})(rootId, null, 0));
+for (const h of D.map.unmapped) hunkOwner[h] = UNM;
+const nav = hasUnmapped ? order.concat(UNM) : order;
+const allHunks = Object.keys(D.hunks);
+
+const ownHunks = (id) => N[id].refs.flatMap((ref) => ref.hunkIds || []);
+const subtreeHunks = (id) => ownHunks(id).concat(N[id].children.filter((l) => l.type === 'own').flatMap((l) => subtreeHunks(l.id)));
+const hiddenCount = (id) => N[id].children.reduce((sum, l) => sum + 1 + (l.type === 'own' ? hiddenCount(l.id) : 0), 0);
+const tally = (ids) => ids.reduce((sum, h) => {
+  const hunk = D.hunks[h];
+  return hunk ? { a: sum.a + hunk.additions, d: sum.d + hunk.deletions, n: sum.n + 1 } : sum;
+}, { a: 0, d: 0, n: 0 });
+const lineVar = (id) => 'var(--l' + (rootIdx[id] % 6) + ')';
+const titleOf = (id) => (id === UNM ? T.unmapped : N[id].title);
+
+// ---- state ---------------------------------------------------------------
+const KEY = 'prm:' + [D.pr.repoUrl || '', D.pr.number == null ? D.pr.headRef : D.pr.number, D.pr.headSha].join(':');
+let reviewed = new Set();
+let collapsed = new Set();
+let restored = false;
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+  if (saved) {
+    reviewed = new Set((saved.reviewed || []).filter((id) => N[id] || id === UNM));
+    collapsed = new Set((saved.collapsed || []).filter((id) => N[id]));
+    restored = true;
+  }
+} catch (err) { /* storage is optional */ }
+if (!restored && order.length > 60) for (const id of order) if (depth[id] >= 2 && N[id].children.length) collapsed.add(id);
+const save = () => {
+  try { localStorage.setItem(KEY, JSON.stringify({ reviewed: [...reviewed], collapsed: [...collapsed] })); } catch (err) { /* ignore */ }
+};
+
+const show = new Set(['new', 'modified', 'reused', 'removed']);
+let query = '';
+let sel = ROOTS[0];
+const fromHash = decodeURIComponent((location.hash || '').replace(/^#n-/, ''));
+if (N[fromHash]) sel = fromHash;
+else if (fromHash === '#unmapped' && hasUnmapped) sel = UNM;
+
+const treeEl = byId('tree'), detailEl = byId('detail'), actsEl = byId('acts'), paneDetail = byId('pane-detail');
+
+// ---- theme ---------------------------------------------------------------
+const rootEl = document.documentElement;
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+const currentTheme = () => rootEl.getAttribute('data-theme') || (darkQuery.matches ? 'dark' : 'light');
+const themeButtons = [
+  el('button', { type: 'button', title: T.light, 'aria-label': T.light, data: { t: 'light' } },
+    svg(15, [['circle', { cx: 8, cy: 8, r: 2.8 }], ['path', { d: 'M8 1.6v1.5M8 12.9v1.5M1.6 8h1.5M12.9 8h1.5M3.5 3.5l1 1M11.5 11.5l1 1M3.5 12.5l1-1M11.5 4.5l1-1' }]])),
+  el('button', { type: 'button', title: T.dark, 'aria-label': T.dark, data: { t: 'dark' } },
+    svg(15, [['path', { d: 'M13.2 9.7A5.6 5.6 0 0 1 6.3 2.8a5.6 5.6 0 1 0 6.9 6.9Z' }]])),
+];
+const syncTheme = () => { for (const b of themeButtons) b.setAttribute('aria-pressed', String(b.dataset.t === currentTheme())); };
+for (const button of themeButtons) {
+  button.addEventListener('click', () => {
+    rootEl.setAttribute('data-theme', button.dataset.t);
+    try { localStorage.setItem('prm:theme', button.dataset.t); } catch (err) { /* ignore */ }
+    syncTheme();
+  });
+}
+new MutationObserver(syncTheme).observe(rootEl, { attributes: true, attributeFilter: ['data-theme'] });
+if (darkQuery.addEventListener) darkQuery.addEventListener('change', syncTheme);
+syncTheme();
+
+// ---- divider -------------------------------------------------------------
+// CSS clamps --split to the minimum widths, so this only records where the reader put it.
+const mainEl = byId('main'), splitEl = byId('split'), paneTree = byId('pane-tree');
+let split = NaN;
+try { split = parseFloat(localStorage.getItem('prm:split')); } catch (err) { /* storage is optional */ }
+const applySplit = () => { if (Number.isFinite(split)) mainEl.style.setProperty('--split', split + '%'); };
+const moveSplit = (px) => { split = (100 * px) / mainEl.clientWidth; applySplit(); };
+const saveSplit = () => { try { if (Number.isFinite(split)) localStorage.setItem('prm:split', split); } catch (err) { /* ignore */ } };
+applySplit();
+splitEl.setAttribute('aria-label', T.split);
+new ResizeObserver(() => splitEl.setAttribute('aria-valuenow', Math.round((100 * paneTree.offsetWidth) / mainEl.clientWidth))).observe(paneTree);
+splitEl.addEventListener('pointerdown', (e) => { if (e.button === 0) splitEl.setPointerCapture(e.pointerId); });
+splitEl.addEventListener('pointermove', (e) => { if (splitEl.hasPointerCapture(e.pointerId)) moveSplit(e.clientX - mainEl.getBoundingClientRect().left); });
+splitEl.addEventListener('lostpointercapture', saveSplit);
+splitEl.addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault();
+  moveSplit(paneTree.offsetWidth + (e.key === 'ArrowLeft' ? -24 : 24));
+  saveSplit();
+});
+
+// ---- top bar -------------------------------------------------------------
+const progText = el('span');
+const segs = ROOTS.map((id, i) => ({ ids: subtreeHunks(id), line: 'var(--l' + (i % 6) + ')', title: N[id].title }));
+if (hasUnmapped) segs.push({ ids: D.map.unmapped, line: 'var(--warn-ink)', title: T.unmapped });
+for (const seg of segs) seg.el = el('span', { class: 'seg', style: '--w:' + Math.max(1, seg.ids.length) + ';--line:' + seg.line }, el('i'));
+byId('top').append(
+  el('span', { class: 'brand' },
+    svg(18, [['path', { d: 'M4 2.5v11M4 6.5h3.5a3 3 0 0 1 3 3v1' }], ['circle', { cx: 4, cy: 2.5, r: 1.4, fill: 'currentColor' }], ['circle', { cx: 4, cy: 13.5, r: 1.4, fill: 'currentColor' }], ['circle', { cx: 10.5, cy: 11.5, r: 1.4, fill: 'currentColor' }]]),
+    T.brand),
+  el('div', { class: 'pr' },
+    el('div', { class: 'ptitle' }, D.pr.title, D.label && el('span', { class: 'chip warn' }, D.label)),
+    el('div', { class: 'pmeta' },
+      el('code', null, D.pr.headRef), T.into, el('code', null, D.pr.baseRef),
+      D.pr.number != null && (D.pr.url ? el('a', { href: D.pr.url, target: '_blank', rel: 'noopener' }, 'PR #' + D.pr.number) : 'PR #' + D.pr.number))),
+  el('div', { class: 'prog' }, progText, el('span', { class: 'segs', role: 'presentation' }, segs.map((s) => s.el))),
+  el('div', { class: 'theme', role: 'group', 'aria-label': T.theme }, themeButtons),
+);
+function renderProgress() {
+  const isDone = (h) => reviewed.has(hunkOwner[h]);
+  progText.textContent = T.progress(allHunks.filter(isDone).length, allHunks.length);
+  for (const seg of segs) {
+    const done = seg.ids.filter(isDone).length;
+    seg.el.style.setProperty('--p', (seg.ids.length ? (100 * done) / seg.ids.length : 0) + '%');
+    seg.el.title = seg.title + ': ' + done + ' / ' + seg.ids.length;
+  }
+}
+
+// ---- tools and legend ----------------------------------------------------
+const counts = { new: 0, modified: 0, reused: 0, removed: 0 };
+for (const id of order) counts[N[id].change]++;
+const searchInput = el('input', { class: 'search', id: 'prm-search', type: 'search', placeholder: T.search, 'aria-label': T.search,
+  oninput: (e) => { query = e.target.value; renderTree(); } });
+byId('tools').append(
+  searchInput,
+  el('button', { class: 'ghost', type: 'button', onclick: () => { collapsed.clear(); save(); renderTree(); } }, T.expandAll),
+  el('button', { class: 'ghost', type: 'button', onclick: () => {
+    for (const id of order) if (N[id].children.length && depth[id] >= 1) collapsed.add(id);
+    save(); renderTree();
+  } }, T.collapseAll),
+);
+byId('foot').append(
+  el('div', { class: 'legend', role: 'group', 'aria-label': T.filterBy, title: T.filterBy },
+    Object.keys(counts).filter((c) => counts[c] > 0).map((c) =>
+      el('button', { class: 'lg', type: 'button', 'aria-pressed': 'true', 'data-change': c, title: T.changeHint[c],
+        onclick: (e) => {
+          const button = e.currentTarget;
+          if (show.has(c)) show.delete(c); else show.add(c);
+          button.setAttribute('aria-pressed', String(show.has(c)));
+          renderTree();
+        } },
+        el('i', { class: 'dot inline' }), T.change[c], el('span', { class: 'n' }, counts[c])))),
+  el('div', { class: 'keys' },
+    el('span', null, el('kbd', null, 'j'), ' ', el('kbd', null, 'k'), ' ', T.keyMove),
+    el('span', null, el('kbd', null, 'r'), ' ', T.keyMark),
+    el('span', null, el('kbd', null, '/'), ' ', T.keySearch)),
+);
+
+// ---- line map ------------------------------------------------------------
+const chevron = () => svg(12, [['path', { d: 'M4 6l4 4 4-4' }]]);
+const statText = (s) => [s.a ? el('span', { class: 'pl' }, '+' + s.a) : null, s.a && s.d ? ' ' : null, s.d ? el('span', { class: 'mi' }, '−' + s.d) : null];
+const matches = (node, q) => (node.title + ' ' + node.id + ' ' + node.refs.map((r) => r.path).join(' ')).toLowerCase().includes(q);
+function rightText(id) {
+  const node = N[id];
+  const own = tally(ownHunks(id));
+  if (own.n) return statText(own);
+  if (node.change === 'reused') return T.unchanged;
+  return node.children.length ? statText(tally(subtreeHunks(id))) : null;
+}
+
+function visibleRows(searching) {
+  const rows = [];
+  const walk = (id, guides) => {
+    rows.push({ id, guides });
+    if (collapsed.has(id) && !searching) return;
+    const base = guides.map((g) => (g === 't' ? 'v' : g === 'l' ? 's' : g));
+    const kids = N[id].children;
+    kids.forEach((link, i) => {
+      const mine = base.concat(i === kids.length - 1 ? 'l' : 't');
+      if (link.type === 'xref') rows.push({ id: link.id, guides: mine, xref: true, from: id, note: link.note });
+      else walk(link.id, mine);
+    });
+  };
+  ROOTS.forEach((id) => walk(id, []));
+  return rows;
+}
+
+function rowEl(row, q) {
+  const node = N[row.id];
+  const isRoot = row.guides.length === 0;
+  const hasKids = !row.xref && node.children.length > 0;
+  const open = hasKids && (!collapsed.has(row.id) || !!q);
+  const selected = !row.xref && sel === row.id;
+  const dim = !show.has(node.change) || (q && !matches(node, q));
+  const cls = ['row', isRoot && 'root', row.xref ? 'x' : 'c-' + node.change, dim && 'dim', !row.xref && reviewed.has(row.id) && 'done'].filter(Boolean).join(' ');
+  const out = el('div', {
+    class: cls, role: 'treeitem', tabindex: selected ? '0' : '-1',
+    'aria-level': row.guides.length + 1, 'aria-selected': String(selected), 'aria-expanded': hasKids ? String(open) : null,
+    style: '--line:' + lineVar(row.xref ? row.from : row.id) + (row.xref ? ';--oline:' + lineVar(row.id) : ''),
+    title: row.xref && row.note ? row.note : null,
+    data: { id: row.id, x: row.xref ? '1' : '' },
+  });
+  for (const g of row.guides) out.append(el('span', { class: 'g ' + g }));
+  out.append(el('span', { class: 'stn' + (open ? ' open' : ''), 'data-change': row.xref ? null : node.change, title: row.xref ? null : T.change[node.change] },
+    isRoot ? el('b', { class: 'bul', 'data-change': node.change }, rootIdx[row.id] + 1) : el('i', { class: 'dot' })));
+
+  if (row.xref) {
+    out.append(el('span', { class: 'lbl' },
+      el('span', { class: 'ttl' }, node.title),
+      el('span', { class: 'knd' }, T.livesIn, ' ', el('b', null, N[ROOTS[rootIdx[row.id]]].title))));
+    out.append(el('span', { class: 'rt' }, '↗'), el('span', { class: 'ck' }), el('span', { class: 'tw', 'aria-hidden': 'true' }));
+    return out;
+  }
+
+  out.append(el('span', { class: 'lbl' }, el('span', { class: 'ttl' }, node.title), el('span', { class: 'knd' }, T.kind[node.kind] || node.kind)));
+  out.append(el('span', { class: 'rt' }, rightText(row.id)));
+  out.append(el('span', { class: 'ck', title: reviewed.has(row.id) ? T.reviewed : null }, reviewed.has(row.id) ? '✓' : ''));
+  out.append(hasKids
+    ? el('button', { class: 'tw', type: 'button', tabindex: '-1', 'aria-label': T.toggle, 'aria-expanded': String(open) }, open ? null : hiddenCount(row.id), chevron())
+    : el('span', { class: 'tw', 'aria-hidden': 'true' }));
+  return out;
+}
+
+function renderTree(focus) {
+  const q = query.trim().toLowerCase();
+  const hadFocus = focus || treeEl.contains(document.activeElement);
+  const frag = document.createDocumentFragment();
+  for (const row of visibleRows(!!q)) frag.append(rowEl(row, q));
+  if (hasUnmapped) {
+    const selected = sel === UNM;
+    frag.append(el('div', { class: 'row unm root' + (reviewed.has(UNM) ? ' done' : ''), role: 'treeitem', tabindex: selected ? '0' : '-1', 'aria-level': '1', 'aria-selected': String(selected), data: { id: UNM } },
+      el('span', { class: 'stn' }, el('i', { class: 'dot' })),
+      el('span', { class: 'lbl' }, el('span', { class: 'ttl' }, T.unmapped)),
+      el('span', { class: 'rt' }, T.hunks(D.map.unmapped.length)),
+      el('span', { class: 'ck' }, reviewed.has(UNM) ? '✓' : ''),
+      el('span', { class: 'tw', 'aria-hidden': 'true' })));
+  }
+  treeEl.replaceChildren(frag);
+  const current = treeEl.querySelector('.row[aria-selected="true"]');
+  if (current && hadFocus) current.focus({ preventScroll: true });
+  return current;
+}
+
+// ---- code ----------------------------------------------------------------
+const WORDS_JS = 'import|from|export|default|const|let|var|function|return|if|else|for|while|do|switch|case|break|continue|new|class|extends|implements|interface|type|enum|async|await|try|catch|finally|throw|typeof|instanceof|in|of|as|is|keyof|readonly|public|private|protected|static|void|null|undefined|true|false|this|super|yield|delete|satisfies|declare|abstract';
+const WORDS_ANY = 'import|from|package|func|def|fn|return|if|elif|else|for|while|do|switch|case|match|break|continue|new|class|struct|interface|type|enum|impl|trait|pub|use|mod|let|const|var|val|static|final|public|private|protected|async|await|try|except|catch|finally|raise|throw|throws|defer|go|yield|with|as|in|is|not|and|or|lambda|nil|None|null|true|false|True|False|self|this|super|end|then|begin|module|require|include|extends|implements|void';
+const QUOTED = '"(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\'|`(?:[^`\\\\]|\\\\.)*`';
+const SLASH_COMMENT = '\\/\\/.*$|\\/\\*.*?\\*\\/|^\\s*\\/?\\*.*$';
+const NUMBER = '\\b(\\d[\\d_]*(?:\\.\\d+)?)\\b';
+const CAPITAL = '\\b([A-Z][A-Za-z0-9_]*)\\b';
+// Groups: 1 comment, 2 string, 3 number, 4 keyword, 5 type or property.
+const RULES = {
+  js: new RegExp('(' + SLASH_COMMENT + ')|(' + QUOTED + ')|' + NUMBER + '|\\b(' + WORDS_JS + ')\\b|' + CAPITAL, 'g'),
+  c: new RegExp('(' + SLASH_COMMENT + ')|(' + QUOTED + ')|' + NUMBER + '|\\b(' + WORDS_ANY + ')\\b|' + CAPITAL, 'g'),
+  hash: new RegExp('(#.*$)|(' + QUOTED + ')|' + NUMBER + '|\\b(' + WORDS_ANY + ')\\b|' + CAPITAL, 'g'),
+  css: new RegExp('(\\/\\*.*?\\*\\/|^\\s*\\/?\\*.*$)|(' + QUOTED + ')|(#[0-9a-fA-F]{3,8}\\b|-?\\d*\\.?\\d+(?:px|rem|em|%|vh|vw|ms|s|deg|fr)?)|(@[\\w-]+|!important)|((?:--)?[a-zA-Z][\\w-]*)(?=\\s*:)', 'g'),
+  json: new RegExp('(^$)|("(?:[^"\\\\]|\\\\.)*")(?!\\s*:)|(-?\\b\\d+(?:\\.\\d+)?\\b)|\\b(true|false|null)\\b|("(?:[^"\\\\]|\\\\.)*")(?=\\s*:)', 'g'),
+};
+const LANG = { ts: 'js', tsx: 'js', js: 'js', jsx: 'js', mjs: 'js', cjs: 'js', mts: 'js', cts: 'js', vue: 'js', svelte: 'js',
+  css: 'css', scss: 'css', less: 'css', json: 'json',
+  py: 'hash', rb: 'hash', sh: 'hash', bash: 'hash', yml: 'hash', yaml: 'hash', toml: 'hash', tf: 'hash',
+  go: 'c', rs: 'c', java: 'c', kt: 'c', swift: 'c', c: 'c', h: 'c', cpp: 'c', cs: 'c', php: 'c', dart: 'c', scala: 'c', sql: 'c' };
+const langOf = (path) => LANG[(path.split('.').pop() || '').toLowerCase()] || null;
+const TOKEN = ['', 'c', 's', 'n', 'k', 't'];
+
+function paint(text, lang) {
+  const rule = RULES[lang];
+  if (!rule || !text || text.length > 400) return text;
+  // A line of plain words inside JSX is text, not code.
+  if (lang === 'js' && !/[(){}<>=;:,.\[\]]/.test(text)) return text;
+  const out = [];
+  let last = 0, m;
+  rule.lastIndex = 0;
+  while ((m = rule.exec(text))) {
+    if (m[0] === '') { rule.lastIndex++; continue; }
+    let group = 1;
+    while (group < 6 && m[group] == null) group++;
+    if (group > 5 || (group === 5 && lang === 'js' && text[m.index - 1] === '>')) continue;
+    if (m.index > last) out.push(text.slice(last, m.index));
+    out.push(el('span', { class: 'tk-' + TOKEN[group] }, m[0]));
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
+const ghFile = (path, line) => (D.pr.url && D.files[path] ? D.pr.url + '/files#diff-' + D.files[path].anchor + (line ? 'R' + line : '') : null);
+const ghBlob = (path, lines) => (D.pr.repoUrl
+  ? D.pr.repoUrl + '/blob/' + D.pr.headSha + '/' + path.split('/').map(encodeURIComponent).join('/') + (lines ? '#L' + lines[0] + '-L' + lines[1] : '')
+  : null);
+const codeRow = (cls, oldNo, newNo, sign, text) => el('tr', { class: cls },
+  el('td', { class: 'ln' }, oldNo), el('td', { class: 'ln' }, newNo), el('td', { class: 'sg' }, sign), el('td', { class: 'tx' }, text));
+
+function hunkEl(hunk, lang, wholeFile) {
+  if (hunk.synthetic) return el('div', { class: 'hunk' }, el('div', { class: 'empty' }, T.synthetic));
+  const body = el('tbody');
+  let o = hunk.oldStart, n = hunk.newStart, onlyAdds = true;
+  for (const line of hunk.lines) {
+    const mark = line[0];
+    if (mark === '+') body.append(codeRow('add', '', n++, '+', paint(line.slice(1), lang)));
+    else if (mark === '\\') body.append(codeRow('meta', '', '', '', line.slice(2)));
+    else {
+      onlyAdds = false;
+      if (mark === '-') body.append(codeRow('del', o++, '', '−', paint(line.slice(1), lang)));
+      else body.append(codeRow('ctx', o++, n++, '', paint(line.slice(1), lang)));
+    }
+  }
+  if (hunk.truncated) body.append(codeRow('meta', '', '', '', T.truncated(hunk.truncated)));
+  return el('div', { class: 'hunk' },
+    wholeFile ? null : el('div', { class: 'hh' }, hunk.header),
+    el('div', { class: 'scroll' + (onlyAdds ? ' allnew' : '') }, el('table', { class: 'code' }, body)));
+}
+
+function fileEl(path, hunkIds, opts) {
+  const info = D.files[path];
+  const cut = path.lastIndexOf('/') + 1;
+  const head = el('div', { class: 'fh' }, el('span', { class: 'fp' }, path.slice(0, cut), el('b', null, path.slice(cut))));
+  const box = el('div', { class: 'file' }, head);
+  const lang = langOf(path);
+  if (hunkIds.length) {
+    head.append(el('span', { class: 'st' }, info ? T.fileStatus[info.status] : ''), el('span', { class: 'rt' }, statText(tally(hunkIds))), el('span', { class: 'sp' }));
+    const link = ghFile(path, (D.hunks[hunkIds[0]] || {}).newStart);
+    if (link) head.append(el('a', { href: link, target: '_blank', rel: 'noopener' }, T.openGithub));
+    const wholeFile = !!info && info.status === 'added' && hunkIds.length === 1;
+    for (const h of hunkIds) if (D.hunks[h]) box.append(hunkEl(D.hunks[h], lang, wholeFile));
+    return box;
+  }
+  head.append(el('span', { class: 'st' }, T.existingDef + (opts.lines ? ', ' + T.lines(opts.lines[0], opts.lines[1]) : '')), el('span', { class: 'sp' }));
+  const link = ghBlob(path, opts.lines);
+  if (link) head.append(el('a', { href: link, target: '_blank', rel: 'noopener' }, T.openGithub));
+  const snippet = opts.snippet;
+  if (!snippet) {
+    box.append(el('div', { class: 'empty' }, T.noSnippet));
+    return box;
+  }
+  const body = el('tbody');
+  snippet.lines.forEach((text, i) => body.append(el('tr', null, el('td', { class: 'ln' }, snippet.start + i), el('td', { class: 'tx' }, paint(text, lang)))));
+  if (snippet.more) body.append(el('tr', { class: 'meta' }, el('td', { class: 'ln' }), el('td', { class: 'tx' }, T.truncated(snippet.more))));
+  box.append(el('div', { class: 'scroll' }, el('table', { class: 'code' }, body)));
+  return box;
+}
+
+// ---- detail --------------------------------------------------------------
+function kidRow(link, last) {
+  const node = N[link.id];
+  const xref = link.type === 'xref';
+  return el('button', { class: 'kid ' + (xref ? 'x' : 'c-' + node.change), type: 'button', style: xref ? '--oline:' + lineVar(link.id) : null,
+    onclick: () => select(link.id, { flash: true }) },
+    el('span', { class: 'g ' + (last ? 'l' : 't') }),
+    el('span', { class: 'stn', 'data-change': xref ? null : node.change }, el('i', { class: 'dot' })),
+    el('span', { class: 'lbl' },
+      el('span', { class: 'ttl' }, node.title),
+      el('span', { class: 'knd' }, xref ? (link.note || [T.livesIn, ' ', el('b', null, N[ROOTS[rootIdx[link.id]]].title)]) : (T.kind[node.kind] || node.kind))),
+    el('span', { class: 'rt' }, xref ? '↗' : rightText(link.id)));
+}
+
+function nodeView(id) {
+  const node = N[id];
+  const line = rootIdx[id];
+  const trail = [];
+  for (let p = parent[id]; p; p = parent[p]) trail.unshift(p);
+  const own = tally(ownHunks(id));
+  const stats = own.n ? own : tally(subtreeHunks(id));
+  const out = [];
+
+  out.push(el('nav', { class: 'crumbs', 'aria-label': T.path },
+    el('b', { class: 'bul sm' }, line + 1),
+    trail.length
+      ? trail.flatMap((p) => [el('button', { type: 'button', onclick: () => select(p) }, N[p].title), el('span', { 'aria-hidden': 'true' }, '›')])
+      : el('span', null, T.featureOf(line + 1, ROOTS.length))));
+  out.push(el('header', { class: 'plate' },
+    el('h1', null, node.title),
+    el('div', { class: 'facts' },
+      el('span', { class: 'state', 'data-change': node.change, title: T.changeHint[node.change] }, el('i', { class: 'dot inline' }), T.change[node.change]),
+      el('span', null, T.kind[node.kind] || node.kind),
+      stats.n ? el('span', { class: 'rt' }, statText(stats)) : null,
+      stats.n ? el('span', null, T.hunks(stats.n)) : null,
+      reviewed.has(id) ? el('span', { class: 'ok' }, '✓ ' + T.reviewed) : null)));
+  if (node.summary) out.push(el('p', { class: 'sum' }, node.summary));
+  if (node.change === 'reused') out.push(el('p', { class: 'note' }, T.reusedNote));
+
+  const users = backlinks[id] || [];
+  if (users.length) {
+    out.push(el('h2', { class: 'sec' }, T.usedBy));
+    out.push(el('div', { class: 'users' }, users.map((u) =>
+      el('button', { class: 'kid flat', type: 'button', style: '--line:' + lineVar(u.from), onclick: () => select(u.from, { flash: true }) },
+        el('b', { class: 'bul sm' }, rootIdx[u.from] + 1),
+        el('span', { class: 'lbl' }, el('span', { class: 'ttl' }, N[u.from].title), u.note ? el('span', { class: 'knd' }, u.note) : null)))));
+  }
+  if (node.children.length) {
+    out.push(el('h2', { class: 'sec' }, T.inside));
+    out.push(el('div', { class: 'kids' }, node.children.map((link, i) => kidRow(link, i === node.children.length - 1))));
+  }
+  if (node.refs.length) {
+    out.push(el('h2', { class: 'sec' }, T.code));
+    node.refs.forEach((ref, i) => out.push(fileEl(ref.path, ref.hunkIds || [], { lines: ref.lines, snippet: (D.snippets[id] || {})[i] })));
+  }
+  return out;
+}
+
+function unmappedView() {
+  const groups = {};
+  for (const h of D.map.unmapped) if (D.hunks[h]) (groups[D.hunks[h].path] = groups[D.hunks[h].path] || []).push(h);
+  const s = tally(D.map.unmapped);
+  return [
+    el('header', { class: 'plate' },
+      el('h1', null, T.unmapped),
+      el('div', { class: 'facts' }, el('span', { class: 'rt' }, statText(s)), el('span', null, T.hunks(s.n)),
+        reviewed.has(UNM) ? el('span', { class: 'ok' }, '✓ ' + T.reviewed) : null)),
+    el('p', { class: 'note warn' }, T.unmappedSum),
+    Object.entries(groups).map(([path, ids]) => fileEl(path, ids, {})),
+  ];
+}
+
+function renderDetail() {
+  detailEl.style.setProperty('--line', sel === UNM ? 'var(--warn-ink)' : lineVar(sel));
+  detailEl.replaceChildren(
+    el('button', { class: 'btn back', type: 'button', onclick: () => { document.body.classList.remove('show-detail'); } }, '‹ ' + T.back),
+    ...[].concat(sel === UNM ? unmappedView() : nodeView(sel)).flat(3).filter(Boolean));
+  paneDetail.scrollTop = 0;
+  const at = nav.indexOf(sel);
+  const done = reviewed.has(sel);
+  const prevId = nav[at - 1], nextId = nav[at + 1];
+  actsEl.replaceChildren(
+    el('button', { class: 'btn' + (done ? '' : ' pri'), type: 'button', onclick: toggleReviewed }, done ? T.unmark : T.mark),
+    el('span', { class: 'sp' }),
+    el('button', { class: 'btn nav', type: 'button', disabled: !prevId, onclick: () => step(-1) },
+      el('small', null, '‹ ' + T.prev), prevId ? el('span', null, titleOf(prevId)) : null),
+    el('button', { class: 'btn nav next', type: 'button', disabled: !nextId, onclick: () => step(1) },
+      el('small', null, T.next + ' ›'), nextId ? el('span', null, titleOf(nextId)) : null));
+}
+
+// ---- actions -------------------------------------------------------------
+function select(id, opts) {
+  opts = opts || {};
+  sel = id;
+  if (id !== UNM) for (let p = parent[id]; p; p = parent[p]) collapsed.delete(p);
+  const row = renderTree(opts.focus);
+  renderDetail();
+  if (row) {
+    row.scrollIntoView({ block: 'nearest' });
+    if (opts.flash) row.classList.add('flash');
+  }
+  if (opts.show !== false) document.body.classList.add('show-detail');
+  try { history.replaceState(null, '', '#' + (id === UNM ? 'unmapped' : 'n-' + id)); } catch (err) { /* hash is optional */ }
+}
+function step(delta) {
+  const next = nav[nav.indexOf(sel) + delta];
+  if (next) select(next, { focus: treeEl.contains(document.activeElement) });
+}
+function toggleReviewed() {
+  if (reviewed.has(sel)) {
+    reviewed.delete(sel);
+    save(); renderProgress(); renderTree(); renderDetail();
+    return;
+  }
+  reviewed.add(sel);
+  save(); renderProgress();
+  const next = nav[nav.indexOf(sel) + 1];
+  if (next) select(next); else { renderTree(); renderDetail(); }
+}
+function toggle(id) {
+  if (collapsed.has(id)) collapsed.delete(id); else collapsed.add(id);
+  save(); renderTree(true);
+}
+
+treeEl.addEventListener('click', (e) => {
+  const row = e.target.closest('.row');
+  if (!row) return;
+  if (e.target.closest('button.tw')) { toggle(row.dataset.id); return; }
+  select(row.dataset.id, { flash: row.dataset.x === '1', focus: true });
+});
+treeEl.addEventListener('keydown', (e) => {
+  const row = e.target.closest('.row');
+  if (!row || e.metaKey || e.ctrlKey || e.altKey) return;
+  const id = row.dataset.id;
+  const node = N[id];
+  if (e.key === 'ArrowDown') { e.preventDefault(); step(1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); step(-1); }
+  else if (e.key === 'ArrowLeft' && node) {
+    e.preventDefault();
+    if (node.children.length && !collapsed.has(id)) toggle(id);
+    else if (parent[id]) select(parent[id], { focus: true });
+  } else if (e.key === 'ArrowRight' && node && node.children.length) {
+    e.preventDefault();
+    if (collapsed.has(id)) toggle(id);
+    else {
+      const first = node.children.find((link) => link.type === 'own');
+      if (first) select(first.id, { focus: true });
+    }
+  } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(id, { focus: true }); }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.matches('input, textarea, select')) {
+    if (e.key === 'Escape') e.target.blur();
+    return;
+  }
+  if (e.key === 'j') step(1);
+  else if (e.key === 'k') step(-1);
+  else if (e.key === 'r') toggleReviewed();
+  else if (e.key === '/') { e.preventDefault(); document.body.classList.remove('show-detail'); searchInput.focus(); }
+});
+
+renderProgress();
+select(sel, { show: false });
+})();
+</script>
+</body>
+</html>

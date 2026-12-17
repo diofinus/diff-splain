@@ -1,0 +1,425 @@
+{
+  "version": 1,
+  "pr": {
+    "number": null,
+    "title": "feat: halaman daftar pesanan dan ekspor CSV",
+    "url": null,
+    "repoUrl": null,
+    "headSha": "557c2c99f0ef0884e35ee380f881a9823baa4866",
+    "baseRef": "main",
+    "headRef": "feat/orders-page"
+  },
+  "roots": [
+    "orders-page",
+    "export-csv"
+  ],
+  "nodes": {
+    "orders-page": {
+      "id": "orders-page",
+      "title": "Halaman daftar pesanan",
+      "summary": "Halaman baru di /orders untuk melihat pesanan dengan filter status dan rentang tanggal. Menggantikan halaman placeholder yang selama ini hanya berisi teks.",
+      "kind": "feature",
+      "change": "new",
+      "refs": [],
+      "children": [
+        {
+          "type": "own",
+          "id": "route-orders"
+        },
+        {
+          "type": "own",
+          "id": "orders-page-view"
+        },
+        {
+          "type": "own",
+          "id": "legacy-orders-page"
+        },
+        {
+          "type": "own",
+          "id": "orders-page-test"
+        }
+      ]
+    },
+    "route-orders": {
+      "id": "route-orders",
+      "title": "Arahkan /orders ke halaman baru",
+      "summary": "Route /orders sekarang merender OrdersPage. Impor LegacyOrdersPage dilepas dari daftar route.",
+      "kind": "config",
+      "change": "modified",
+      "refs": [
+        {
+          "path": "src/routes.tsx",
+          "hunkIds": [
+            "src/routes.tsx#1"
+          ]
+        }
+      ],
+      "children": []
+    },
+    "orders-page-view": {
+      "id": "orders-page-view",
+      "title": "OrdersPage menyusun filter, tabel, dan paginasi",
+      "summary": "Memegang state filter dan nomor halaman, lalu meneruskannya ke useOrders. Mengganti filter mengembalikan paginasi ke halaman 1. Ukuran halaman tetap 25 baris.",
+      "kind": "page",
+      "change": "new",
+      "refs": [
+        {
+          "path": "src/pages/orders/OrdersPage.tsx",
+          "hunkIds": [
+            "src/pages/orders/OrdersPage.tsx#1"
+          ]
+        }
+      ],
+      "children": [
+        {
+          "type": "own",
+          "id": "order-filter-bar"
+        },
+        {
+          "type": "own",
+          "id": "order-table"
+        },
+        {
+          "type": "own",
+          "id": "pagination"
+        },
+        {
+          "type": "own",
+          "id": "use-orders"
+        }
+      ]
+    },
+    "order-filter-bar": {
+      "id": "order-filter-bar",
+      "title": "OrderFilterBar: pilih status dan rentang tanggal",
+      "summary": "Form terkontrol tanpa submit. Setiap perubahan langsung dikirim ke halaman lewat onChange, jadi daftar ikut berubah saat itu juga.",
+      "kind": "component",
+      "change": "new",
+      "refs": [
+        {
+          "path": "src/pages/orders/OrderFilterBar.tsx",
+          "hunkIds": [
+            "src/pages/orders/OrderFilterBar.tsx#1"
+          ]
+        }
+      ],
+      "children": [
+        {
+          "type": "own",
+          "id": "date-range-picker"
+        }
+      ]
+    },
+    "date-range-picker": {
+      "id": "date-range-picker",
+      "title": "DateRangePicker",
+      "summary": "Pemilih rentang tanggal milik aplikasi. Dipakai apa adanya dengan value dan onChange.",
+      "kind": "component",
+      "change": "reused",
+      "refs": [
+        {
+          "path": "src/components/DateRangePicker.tsx",
+          "lines": [
+            12,
+            21
+          ]
+        }
+      ],
+      "children": []
+    },
+    "order-table": {
+      "id": "order-table",
+      "title": "OrderTable: kolom dan format pesanan",
+      "summary": "Mendefinisikan lima kolom di atas DataTable. Total diformat sebagai Rupiah tanpa desimal dan waktu memakai locale id-ID.",
+      "kind": "component",
+      "change": "new",
+      "refs": [
+        {
+          "path": "src/pages/orders/OrderTable.tsx",
+          "hunkIds": [
+            "src/pages/orders/OrderTable.tsx#1"
+          ]
+        }
+      ],
+      "children": [
+        {
+          "type": "own",
+          "id": "data-table"
+        },
+        {
+          "type": "own",
+          "id": "status-badge"
+        }
+      ]
+    },
+    "data-table": {
+      "id": "data-table",
+      "title": "DataTable",
+      "summary": "Tabel generik aplikasi. OrderTable hanya memasok columns, rows, rowKey, dan teks saat kosong.",
+      "kind": "component",
+      "change": "reused",
+      "refs": [
+        {
+          "path": "src/components/DataTable.tsx",
+          "lines": [
+            17,
+            21
+          ]
+        }
+      ],
+      "children": []
+    },
+    "status-badge": {
+      "id": "status-badge",
+      "title": "StatusBadge mengenal status refunded",
+      "summary": "Label dan warna untuk refunded ditambahkan. Kedua peta bertipe Record<OrderStatus, string>, jadi status baru tanpa label akan gagal saat kompilasi.",
+      "kind": "component",
+      "change": "modified",
+      "refs": [
+        {
+          "path": "src/components/StatusBadge.tsx",
+          "hunkIds": [
+            "src/components/StatusBadge.tsx#1",
+            "src/components/StatusBadge.tsx#2"
+          ]
+        }
+      ],
+      "children": [
+        {
+          "type": "own",
+          "id": "order-status-type"
+        }
+      ]
+    },
+    "order-status-type": {
+      "id": "order-status-type",
+      "title": "OrderStatus menambah nilai refunded",
+      "summary": "Union status pesanan bertambah satu nilai. Semua tempat yang memetakan status harus ikut menanganinya.",
+      "kind": "type",
+      "change": "modified",
+      "refs": [
+        {
+          "path": "src/api/orders.ts",
+          "hunkIds": [
+            "src/api/orders.ts#1"
+          ]
+        }
+      ],
+      "children": []
+    },
+    "pagination": {
+      "id": "pagination",
+      "title": "Pagination",
+      "summary": "Navigasi halaman yang sudah ada. Menerima page, pageCount, dan onPageChange.",
+      "kind": "component",
+      "change": "reused",
+      "refs": [
+        {
+          "path": "src/components/Pagination.tsx",
+          "lines": [
+            7,
+            21
+          ]
+        }
+      ],
+      "children": []
+    },
+    "use-orders": {
+      "id": "use-orders",
+      "title": "useOrders mengambil pesanan sesuai filter",
+      "summary": "Hook baru yang memanggil fetchOrders setiap kali filter atau halaman berubah. Permintaan lama dibatalkan dengan AbortController supaya hasil yang terlambat tidak menimpa hasil terbaru.",
+      "kind": "hook",
+      "change": "new",
+      "refs": [
+        {
+          "path": "src/hooks/useOrders.ts",
+          "hunkIds": [
+            "src/hooks/useOrders.ts#1"
+          ]
+        }
+      ],
+      "children": [
+        {
+          "type": "own",
+          "id": "fetch-orders"
+        }
+      ]
+    },
+    "fetch-orders": {
+      "id": "fetch-orders",
+      "title": "fetchOrders memanggil GET /orders",
+      "summary": "Fungsi API baru beserta tipe parameter dan hasilnya. Seluruh parameter dikirim sebagai query string.",
+      "kind": "api",
+      "change": "new",
+      "refs": [
+        {
+          "path": "src/api/orders.ts",
+          "hunkIds": [
+            "src/api/orders.ts#2"
+          ]
+        }
+      ],
+      "children": [
+        {
+          "type": "own",
+          "id": "api-client"
+        }
+      ]
+    },
+    "api-client": {
+      "id": "api-client",
+      "title": "apiGet",
+      "summary": "Klien HTTP bersama. Nilai undefined di query dilewati, sehingga status tidak ikut terkirim saat filter berisi Semua status.",
+      "kind": "util",
+      "change": "reused",
+      "refs": [
+        {
+          "path": "src/lib/apiClient.ts",
+          "lines": [
+            8,
+            27
+          ]
+        }
+      ],
+      "children": []
+    },
+    "legacy-orders-page": {
+      "id": "legacy-orders-page",
+      "title": "Hapus halaman placeholder lama",
+      "summary": "LegacyOrdersPage tidak lagi dirujuk dari mana pun setelah route dipindahkan, jadi filenya dihapus.",
+      "kind": "page",
+      "change": "removed",
+      "refs": [
+        {
+          "path": "src/pages/LegacyOrdersPage.tsx",
+          "hunkIds": [
+            "src/pages/LegacyOrdersPage.tsx#1"
+          ]
+        }
+      ],
+      "children": []
+    },
+    "orders-page-test": {
+      "id": "orders-page-test",
+      "title": "Tes OrdersPage",
+      "summary": "Satu tes render dengan useOrders di-mock. Yang diperiksa hanya baris pesanan dan label refunded; filter dan paginasi belum diuji.",
+      "kind": "test",
+      "change": "new",
+      "refs": [
+        {
+          "path": "src/pages/orders/OrdersPage.test.tsx",
+          "hunkIds": [
+            "src/pages/orders/OrdersPage.test.tsx#1"
+          ]
+        }
+      ],
+      "children": []
+    },
+    "export-csv": {
+      "id": "export-csv",
+      "title": "Ekspor pesanan ke CSV",
+      "summary": "Tombol di kepala halaman pesanan yang mengunduh pesanan sesuai filter aktif sebagai file CSV.",
+      "kind": "feature",
+      "change": "new",
+      "refs": [],
+      "children": [
+        {
+          "type": "own",
+          "id": "export-button"
+        },
+        {
+          "type": "xref",
+          "id": "orders-page-view",
+          "note": "tombol dipasang di kepala halaman"
+        }
+      ]
+    },
+    "export-button": {
+      "id": "export-button",
+      "title": "ExportButton mengambil data lalu mengunduh",
+      "summary": "Saat diklik, mengambil ulang pesanan dengan filter yang sama dan pageSize 1000, mengubahnya ke CSV, lalu memicu unduhan lewat tautan sementara. Hasil di atas 1000 baris terpotong tanpa pemberitahuan.",
+      "kind": "component",
+      "change": "new",
+      "refs": [
+        {
+          "path": "src/pages/orders/ExportButton.tsx",
+          "hunkIds": [
+            "src/pages/orders/ExportButton.tsx#1"
+          ]
+        }
+      ],
+      "children": [
+        {
+          "type": "own",
+          "id": "button"
+        },
+        {
+          "type": "xref",
+          "id": "fetch-orders",
+          "note": "dipanggil langsung, tidak lewat useOrders"
+        },
+        {
+          "type": "own",
+          "id": "to-csv"
+        }
+      ]
+    },
+    "button": {
+      "id": "button",
+      "title": "Button",
+      "summary": "Tombol dasar aplikasi. Prop busy menonaktifkan tombol selama ekspor berjalan.",
+      "kind": "component",
+      "change": "reused",
+      "refs": [
+        {
+          "path": "src/components/Button.tsx",
+          "lines": [
+            8,
+            14
+          ]
+        }
+      ],
+      "children": []
+    },
+    "to-csv": {
+      "id": "to-csv",
+      "title": "toCsv menyusun teks CSV",
+      "summary": "Util generik baru. Sel yang berisi koma, tanda kutip, atau baris baru diapit tanda kutip, dan baris dipisah dengan CRLF.",
+      "kind": "util",
+      "change": "new",
+      "refs": [
+        {
+          "path": "src/utils/csv.ts",
+          "hunkIds": [
+            "src/utils/csv.ts#1"
+          ]
+        }
+      ],
+      "children": [
+        {
+          "type": "own",
+          "id": "csv-test"
+        }
+      ]
+    },
+    "csv-test": {
+      "id": "csv-test",
+      "title": "Tes toCsv",
+      "summary": "Dua kasus: keluaran dasar dan sel yang perlu diapit tanda kutip.",
+      "kind": "test",
+      "change": "new",
+      "refs": [
+        {
+          "path": "src/utils/csv.test.ts",
+          "hunkIds": [
+            "src/utils/csv.test.ts#1"
+          ]
+        }
+      ],
+      "children": []
+    }
+  },
+  "unmapped": [
+    "src/styles/tokens.css#1"
+  ]
+}

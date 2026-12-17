@@ -1,0 +1,19 @@
+// diff-splain pipeline
+// Eraser.io flow chart source for docs/images/pipeline-light.svg and pipeline-dark.svg.
+// Keep the two in step: edit here first, then update the SVGs.
+
+direction right
+
+Source [shape: oval, icon: git-pull-request, label: "Pull request or branch"]
+Collect [icon: download, label: "1. collect.ts"]
+Agent [icon: cpu, label: "2. Agent writes the map"]
+Validate [icon: check-square, label: "3. validate.ts"]
+Build [icon: package, label: "4. build.ts"]
+Reviewer [shape: oval, icon: user, label: "Reviewer"]
+
+Source > Collect: diff
+Collect > Agent: hunks.json
+Agent > Validate: review-map.json
+Validate > Agent: errors to fix
+Validate > Build: checked map
+Build > Reviewer: index.html

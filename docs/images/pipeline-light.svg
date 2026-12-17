@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 336" width="1020" height="336" role="img" aria-label="How diff-splain works: collect the diff, an agent writes the feature map, validate it against the diff, build one HTML page for the reviewer">
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.5 9 5 1 8.5z" fill="#1F51E0"/></marker></defs>
+<rect x="20" y="24" width="240" height="88" rx="42" fill="#EEF2F8" stroke="#CBD3DE" stroke-width="1.5"/>
+<text x="48" y="56" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#10151C">Pull request or branch</text>
+<text x="48" y="80" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#566273">gh pr diff, or git diff</text>
+<text x="48" y="97" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#566273">against a base ref</text>
+<rect x="380" y="24" width="240" height="88" rx="12" fill="#FFFFFF" stroke="#CBD3DE" stroke-width="1.5"/>
+<rect x="396" y="39" width="24" height="24" rx="7" fill="#1F51E0"/>
+<text x="408" y="56" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="800" fill="#FFFFFF">1</text>
+<text x="430" y="56" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#10151C">collect.ts</text>
+<text x="400" y="80" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#566273">Parses the diff into files</text>
+<text x="400" y="97" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#566273">and hunks, each with an id</text>
+<rect x="740" y="24" width="240" height="88" rx="12" fill="#FFFFFF" stroke="#CBD3DE" stroke-width="1.5"/>
+<rect x="756" y="39" width="24" height="24" rx="7" fill="#1F51E0"/>
+<text x="768" y="56" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="800" fill="#FFFFFF">2</text>
+<text x="790" y="56" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#10151C">Agent writes the map</text>
+<text x="760" y="80" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#566273">Features first, then down</text>
+<text x="760" y="97" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#566273">to pages, parts and code</text>
+<rect x="740" y="224" width="240" height="88" rx="12" fill="#FFFFFF" stroke="#CBD3DE" stroke-width="1.5"/>
+<rect x="756" y="239" width="24" height="24" rx="7" fill="#1F51E0"/>
+<text x="768" y="256" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="800" fill="#FFFFFF">3</text>
+<text x="790" y="256" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#10151C">validate.ts</text>
+<text x="760" y="280" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#566273">One owner per hunk; new vs</text>
+<text x="760" y="297" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#566273">existing derived from the diff</text>
+<rect x="380" y="224" width="240" height="88" rx="12" fill="#FFFFFF" stroke="#CBD3DE" stroke-width="1.5"/>
+<rect x="396" y="239" width="24" height="24" rx="7" fill="#1F51E0"/>
+<text x="408" y="256" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="800" fill="#FFFFFF">4</text>
+<text x="430" y="256" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#10151C">build.ts</text>
+<text x="400" y="280" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#566273">Embeds map, hunks and code</text>
+<text x="400" y="297" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#566273">into one HTML file</text>
+<rect x="20" y="224" width="240" height="88" rx="42" fill="#EEF2F8" stroke="#CBD3DE" stroke-width="1.5"/>
+<text x="48" y="256" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#10151C">Reviewer</text>
+<text x="48" y="280" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#566273">Walks the map in a browser,</text>
+<text x="48" y="297" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#566273">feature by feature</text>
+<path d="M264 68.0H374" stroke="#1F51E0" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<text x="320.0" y="58.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#10151C">diff</text>
+<path d="M624 68.0H734" stroke="#1F51E0" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<text x="680.0" y="58.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#10151C">hunks.json</text>
+<path d="M830 116V218" stroke="#1F51E0" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<text x="820" y="172.0" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#10151C">review-map.json</text>
+<path d="M890 220V118" stroke="#1F51E0" stroke-width="2.5" fill="none" marker-end="url(#arrow)" stroke-dasharray="6 5"/>
+<text x="900" y="172.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#10151C">errors to fix</text>
+<path d="M736 268.0H626" stroke="#1F51E0" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<text x="680.0" y="258.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#10151C">checked map</text>
+<path d="M376 268.0H266" stroke="#1F51E0" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<text x="320.0" y="258.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#10151C">index.html</text>
+</svg>

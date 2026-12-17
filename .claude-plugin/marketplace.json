@@ -1,0 +1,12 @@
+{
+  "name": "diofinus-tools",
+  "description": "Review tools for agent-written pull requests",
+  "owner": { "name": "Dio Finus" },
+  "plugins": [
+    {
+      "name": "diff-splain",
+      "source": "./plugins/diff-splain",
+      "description": "Map a PR into a top-down feature tree and review it by context"
+    }
+  ]
+}
