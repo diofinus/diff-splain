@@ -25,7 +25,7 @@ was already there.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.png">
-  <img src="docs/images/hero-light.png" alt="The diff-splain page: a line map of the pull request on the left, the selected part's summary and diff on the right" width="100%">
+  <img src="docs/images/hero-light.png" alt="The diff-splain page: the pull request as a numbered table of contents on the left, and on the right each part as a coloured sheet with its summary, what to focus on, and its diff" width="100%">
 </picture>
 
 </div>
@@ -73,7 +73,7 @@ diff-splain rebuilds the story for you:
 ## See it
 
 <div align="center">
-  <img src="docs/images/demo.gif" alt="Walking the map: start at a feature, go down to its parts, read the diff, mark it reviewed, follow a cross-reference, check the unmapped hunks, switch theme" width="100%">
+  <img src="docs/images/demo.gif" alt="Walking the map: open it, go down from a feature to its parts, read what to focus on, mark a part reviewed, see who shares a part, check the unmapped hunks, switch theme" width="100%">
 </div>
 
 Try it yourself in the [live demo](https://diofinus.github.io/diff-splain/demo), or download
@@ -82,44 +82,58 @@ self-contained file built from the sample pull request in this repository.
 
 ## What you get
 
-### A line map, read top to bottom
+### A table of contents, coloured by what changed
 
-Every feature is a numbered line with its own colour. Every part of the change is a station
-on that line, and the shape of the station tells you what happened to that code.
+Every part of the change is a numbered page, in reading order: the feature first, then the
+parts it is made of. The colour of the page tells you what happened to that code. It is the
+same colour on the map, on the sheet you read, and in the strip at the top, where each part is
+as wide as its share of the changed lines.
 
 <div align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/map-dark.png">
-  <img src="docs/images/map-light.png" alt="The line map: feature 1 with its page, components, hook and API call as stations" width="560">
+  <img src="docs/images/map-light.png" alt="The map: feature 1 with its page, components, hook and API call as numbered, coloured pages" width="480">
 </picture>
 </div>
 
-| | Marker | Meaning |
+| | Page | Meaning |
 | :-: | :-- | :-- |
-| <img src="docs/images/marker-line.svg" width="20" alt=""> | Line | One feature, numbered in reading order |
 | <img src="docs/images/marker-new.svg" width="20" alt=""> | New | Added in this change |
 | <img src="docs/images/marker-modified.svg" width="20" alt=""> | Modified | Already existed, changed here |
 | <img src="docs/images/marker-existing.svg" width="20" alt=""> | Existing | Already existed, not changed. Shown for context |
 | <img src="docs/images/marker-removed.svg" width="20" alt=""> | Removed | Deleted in this change |
-| <img src="docs/images/marker-interchange.svg" width="20" alt=""> | Interchange | Lives in another feature. Select it to jump there |
+| <img src="docs/images/marker-link.svg" width="20" alt=""> | Outlined | Belongs to another part. Select it to jump there |
 | <img src="docs/images/marker-unmapped.svg" width="20" alt=""> | Unmapped | In the diff, owned by no feature |
+
+### Each part says where to look
+
+Beside the code of every part is a short note: what it does, and then **Focus on**, the few
+points that deserve your attention. A hard-coded limit, an error nobody handles, a path with
+no test. They describe, they do not judge: the review is still yours.
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/focus-dark.png">
+  <img src="docs/images/focus-light.png" alt="The export button: a summary, three points to focus on, and the code beside them" width="760">
+</picture>
+</div>
 
 ### Existing code is shown, not left for you to look up
 
-When new code leans on something that was already in the codebase, the map says so and shows
-the existing definition. There is no diff to review, only context to understand.
+When new code leans on something that was already in the codebase, its page is grey and the
+existing definition is one click away. There is no diff to review, only context to understand.
 
 <div align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/existing-dark.png">
-  <img src="docs/images/existing-light.png" alt="An existing component on the map: marked as not changed, with its current definition shown" width="760">
+  <img src="docs/images/existing-light.png" alt="An existing component on a grey page: marked as not changed, with its current definition opened" width="760">
 </picture>
 </div>
 
 ### Shared code lives once
 
 A part that two features use appears in full under the first one. The second feature links to
-it with an interchange, and the owner lists who else uses it and how.
+it with an outlined page, and the owner lists who else uses it and how.
 
 <div align="center">
 <picture>
@@ -148,15 +162,17 @@ change nobody asked for shows up.
   <img align="right" src="docs/images/mobile-light.png" alt="The map on a phone" width="250">
 </picture>
 
-- **Progress that means something.** Marking a part reviewed counts its hunks. The bar has
-  one segment per feature, and 100% means the whole diff was walked.
+- **One feature, one scroll.** The parts of a feature follow each other like pages, and the
+  map keeps up with where you are.
+- **Progress that means something.** Ticking *Reviewed* folds the part away and counts its
+  hunks. When every hunk is counted, you have walked the whole diff.
 - **Keyboard first.** <kbd>j</kbd> and <kbd>k</kbd> move in reading order, <kbd>r</kbd> marks
   reviewed and moves on, <kbd>/</kbd> searches.
-- **Readable code.** Light syntax colouring, and a file that is entirely new is shown as
-  plain code with a green edge instead of a wall of green rows.
-- **Panels you can resize.** Drag the divider between the map and the detail; neither side
-  shrinks below a readable width, and the page remembers where you left it. On a phone the
-  two become separate screens.
+- **Room for the code.** The map starts folded to a rail of page numbers. <kbd>m</kbd> opens
+  it, and you can drag its edge; neither side shrinks below a readable width, and the page
+  remembers both. On a phone the map and the code are separate screens.
+- **Readable code.** Light syntax colouring on a plain panel. A file that is entirely new gets
+  one blue edge instead of a wall of blue rows.
 - **Light and dark themes**, each with its own palette. The page follows your system and has
   a switch.
 - **One file.** The page works from `file://`, on a phone, and as an attachment. No server.
@@ -271,7 +287,7 @@ ignores itself, so it never shows up in `git status`.
 
 > [!TIP]
 > The page interface defaults to Indonesian. Say "English UI", or pass `--lang en`, to get
-> English. Titles and summaries on the map follow the language you are talking in.
+> English. Titles, summaries and focus points follow the language you are talking in.
 
 ## How it works
 
@@ -300,7 +316,8 @@ Two properties are enforced by script, not left to the model:
 | **New versus existing** | A node that owns hunks is new, modified or removed, decided from the diff. A node that owns none is existing code. The model's own guess is overwritten. |
 
 What the model contributes is the part scripts cannot do: deciding what the features are,
-what belongs under what, and explaining each part in a sentence or two.
+what belongs under what, explaining each part in a sentence or two, and pointing at what
+deserves a closer look.
 
 <details>
 <summary><b>What the map file looks like</b></summary>
@@ -322,6 +339,8 @@ what belongs under what, and explaining each part in a sentence or two.
     "orders-page-view": {
       "title": "OrdersPage wires filter, table and pagination",
       "summary": "Holds filter and page state and passes them to useOrders.",
+      // shown as bullets under "Focus on"
+      "takeaways": ["When the request fails, the error message and an empty table show together."],
       "kind": "page",
       "change": "new",
       // changed code claims the hunks it owns
@@ -430,10 +449,11 @@ node scripts/build.ts .diff-splain/pr-128 --serve --open
 | :-- | :-- |
 | <kbd>j</kbd> / <kbd>k</kbd> | Next / previous part, in reading order |
 | <kbd>r</kbd> | Mark reviewed and move on (press again to unmark) |
-| <kbd>/</kbd> | Search titles and paths |
+| <kbd>m</kbd> | Open or fold the map |
+| <kbd>/</kbd> | Search titles and paths (opens the map) |
 | <kbd>↑</kbd> <kbd>↓</kbd> | Move, when the map has focus |
 | <kbd>←</kbd> <kbd>→</kbd> | Collapse or expand a branch, or step to the parent or first child |
-| <kbd>←</kbd> <kbd>→</kbd> on the divider | Resize the panels |
+| <kbd>←</kbd> <kbd>→</kbd> on the divider | Resize the map |
 | <kbd>Esc</kbd> | Leave the search box |
 
 ## Privacy and safety
@@ -444,7 +464,7 @@ node scripts/build.ts .diff-splain/pr-128 --serve --open
   commit and uses `git show`, so your working tree is not touched.
 - **Local.** The diff, the map and the page stay on your machine. There is no service and no
   API key: the mapping is done by the agent session you are already in.
-- **One network request from the page.** It loads two web fonts from Google Fonts when online
+- **One network request from the page.** It loads three web fonts from Google Fonts when online
   and falls back to system fonts offline. No code or pull request data is sent anywhere.
 - **Review ticks live in the browser.** What you marked as reviewed is kept in local storage
   for that page. It is a convenience, not a record.
@@ -561,6 +581,7 @@ It explains a diff.
 │               ├── assets/         # viewer.html, the page template
 │               ├── references/     # schema.md: schema and validator rules
 │               └── examples/demo/  # a complete worked example
+├── __test__/                       # tests, in the same folders as the code they test
 └── docs/
     ├── demo/                       # the live demo page
     ├── images/                     # images used in this README
@@ -579,6 +600,9 @@ node $SKILL/scripts/validate.ts $SKILL/examples/demo --check
 
 # rebuild its page and open it
 node $SKILL/scripts/build.ts $SKILL/examples/demo --lang en --open
+
+# run the tests
+node --test "__test__/**/*.test.ts"
 
 # check the plugin and marketplace manifests
 claude plugin validate .

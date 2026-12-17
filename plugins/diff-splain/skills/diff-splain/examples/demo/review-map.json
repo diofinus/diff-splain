@@ -18,6 +18,10 @@
       "id": "orders-page",
       "title": "Halaman daftar pesanan",
       "summary": "Halaman baru di /orders untuk melihat pesanan dengan filter status dan rentang tanggal. Menggantikan halaman placeholder yang selama ini hanya berisi teks.",
+      "takeaways": [
+        "Tampilan awal memuat semua status untuk 30 hari terakhir.",
+        "Status refunded ikut ditambahkan di tipe, badge, dan pilihan filter."
+      ],
       "kind": "feature",
       "change": "new",
       "refs": [],
@@ -44,6 +48,9 @@
       "id": "route-orders",
       "title": "Arahkan /orders ke halaman baru",
       "summary": "Route /orders sekarang merender OrdersPage. Impor LegacyOrdersPage dilepas dari daftar route.",
+      "takeaways": [
+        "Path dan label menu tetap sama, hanya halaman yang dirender berganti."
+      ],
       "kind": "config",
       "change": "modified",
       "refs": [
@@ -60,6 +67,10 @@
       "id": "orders-page-view",
       "title": "OrdersPage menyusun filter, tabel, dan paginasi",
       "summary": "Memegang state filter dan nomor halaman, lalu meneruskannya ke useOrders. Mengganti filter mengembalikan paginasi ke halaman 1. Ukuran halaman tetap 25 baris.",
+      "takeaways": [
+        "today() memakai tanggal UTC, jadi sebelum pukul 07.00 WIB rentang berakhir di hari kemarin.",
+        "Saat permintaan gagal, pesan error dan tabel kosong tampil bersamaan."
+      ],
       "kind": "page",
       "change": "new",
       "refs": [
@@ -93,6 +104,10 @@
       "id": "order-filter-bar",
       "title": "OrderFilterBar: pilih status dan rentang tanggal",
       "summary": "Form terkontrol tanpa submit. Setiap perubahan langsung dikirim ke halaman lewat onChange, jadi daftar ikut berubah saat itu juga.",
+      "takeaways": [
+        "STATUS_OPTIONS ditulis manual, jadi status baru yang terlewat tidak gagal saat kompilasi.",
+        "Tanggal yang dikosongkan dikirim sebagai teks kosong, bukan dilewati."
+      ],
       "kind": "component",
       "change": "new",
       "refs": [
@@ -173,6 +188,9 @@
       "id": "status-badge",
       "title": "StatusBadge mengenal status refunded",
       "summary": "Label dan warna untuk refunded ditambahkan. Kedua peta bertipe Record<OrderStatus, string>, jadi status baru tanpa label akan gagal saat kompilasi.",
+      "takeaways": [
+        "Kelas badge-violet tidak ada di diff ini. Pastikan CSS-nya sudah tersedia."
+      ],
       "kind": "component",
       "change": "modified",
       "refs": [
@@ -194,7 +212,10 @@
     "order-status-type": {
       "id": "order-status-type",
       "title": "OrderStatus menambah nilai refunded",
-      "summary": "Union status pesanan bertambah satu nilai. Semua tempat yang memetakan status harus ikut menanganinya.",
+      "summary": "Union status pesanan bertambah satu nilai, yang dipakai oleh badge dan filter.",
+      "takeaways": [
+        "Kode lain yang memetakan status, di luar diff ini, juga harus mengenal refunded."
+      ],
       "kind": "type",
       "change": "modified",
       "refs": [
@@ -228,6 +249,10 @@
       "id": "use-orders",
       "title": "useOrders mengambil pesanan sesuai filter",
       "summary": "Hook baru yang memanggil fetchOrders setiap kali filter atau halaman berubah. Permintaan lama dibatalkan dengan AbortController supaya hasil yang terlambat tidak menimpa hasil terbaru.",
+      "takeaways": [
+        "Data lama tetap disimpan selama memuat, tetapi dikosongkan saat terjadi error.",
+        "Pesan error dari apiGet diteruskan ke pengguna apa adanya."
+      ],
       "kind": "hook",
       "change": "new",
       "refs": [
@@ -270,6 +295,9 @@
       "id": "api-client",
       "title": "apiGet",
       "summary": "Klien HTTP bersama. Nilai undefined di query dilewati, sehingga status tidak ikut terkirim saat filter berisi Semua status.",
+      "takeaways": [
+        "Respons gagal menghasilkan teks \"Request failed: 500\", dan teks itulah yang tampil di halaman pesanan."
+      ],
       "kind": "util",
       "change": "reused",
       "refs": [
@@ -287,6 +315,9 @@
       "id": "legacy-orders-page",
       "title": "Hapus halaman placeholder lama",
       "summary": "LegacyOrdersPage tidak lagi dirujuk dari mana pun setelah route dipindahkan, jadi filenya dihapus.",
+      "takeaways": [
+        "Arahan ke laporan mingguan ikut hilang bersama halaman ini."
+      ],
       "kind": "page",
       "change": "removed",
       "refs": [
@@ -302,7 +333,11 @@
     "orders-page-test": {
       "id": "orders-page-test",
       "title": "Tes OrdersPage",
-      "summary": "Satu tes render dengan useOrders di-mock. Yang diperiksa hanya baris pesanan dan label refunded; filter dan paginasi belum diuji.",
+      "summary": "Satu tes render dengan useOrders di-mock. Yang diperiksa adalah baris pesanan dan label refunded.",
+      "takeaways": [
+        "Filter, paginasi, status memuat, dan error belum diuji.",
+        "Karena useOrders di-mock, pengambilan data juga tidak ikut teruji."
+      ],
       "kind": "test",
       "change": "new",
       "refs": [
@@ -319,6 +354,10 @@
       "id": "export-csv",
       "title": "Ekspor pesanan ke CSV",
       "summary": "Tombol di kepala halaman pesanan yang mengunduh pesanan sesuai filter aktif sebagai file CSV.",
+      "takeaways": [
+        "Data diambil ulang dari API, bukan dari baris yang sedang tampil.",
+        "Belum ada tes untuk alur klik sampai unduh."
+      ],
       "kind": "feature",
       "change": "new",
       "refs": [],
@@ -337,7 +376,12 @@
     "export-button": {
       "id": "export-button",
       "title": "ExportButton mengambil data lalu mengunduh",
-      "summary": "Saat diklik, mengambil ulang pesanan dengan filter yang sama dan pageSize 1000, mengubahnya ke CSV, lalu memicu unduhan lewat tautan sementara. Hasil di atas 1000 baris terpotong tanpa pemberitahuan.",
+      "summary": "Saat diklik, mengambil ulang pesanan dengan filter yang sama, mengubahnya ke CSV, lalu memicu unduhan lewat tautan sementara.",
+      "takeaways": [
+        "Hasil di atas 1000 baris terpotong tanpa pemberitahuan.",
+        "Kegagalan permintaan tidak ditangani: tombol aktif lagi tanpa pesan apa pun.",
+        "Kolom Status berisi nilai mentah seperti refunded, bukan label Dikembalikan."
+      ],
       "kind": "component",
       "change": "new",
       "refs": [
@@ -385,6 +429,10 @@
       "id": "to-csv",
       "title": "toCsv menyusun teks CSV",
       "summary": "Util generik baru. Sel yang berisi koma, tanda kutip, atau baris baru diapit tanda kutip, dan baris dipisah dengan CRLF.",
+      "takeaways": [
+        "Sel yang diawali =, +, -, atau @ tidak diamankan, jadi bisa dibaca sebagai rumus di Excel.",
+        "Keluarannya tanpa BOM, yang dapat membuat Excel salah membaca huruf non-ASCII."
+      ],
       "kind": "util",
       "change": "new",
       "refs": [
@@ -406,6 +454,9 @@
       "id": "csv-test",
       "title": "Tes toCsv",
       "summary": "Dua kasus: keluaran dasar dan sel yang perlu diapit tanda kutip.",
+      "takeaways": [
+        "Sel yang berisi baris baru belum diuji."
+      ],
       "kind": "test",
       "change": "new",
       "refs": [

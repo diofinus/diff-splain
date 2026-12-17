@@ -89,8 +89,8 @@ const data = {
 };
 
 const DESCRIPTIONS = {
-  id: "Peta review pull request: pohon fitur dari level tinggi turun ke kode. Pilih satu bagian di peta untuk membaca ringkasan dan diff-nya, lihat mana yang baru, diubah, dihapus, atau kode lama yang dipakai ulang, lalu tandai yang sudah direview. Tampilannya diagram jalur dengan panel detail di samping. Nama lain: PR review map, walkthrough PR, guided code review.",
-  en: "Pull request review map: a feature tree that goes from high level down to the code. Pick a part on the map to read its summary and diff, see what is new, modified, removed, or existing code that is reused, and mark what you have reviewed. It looks like a transit line diagram with a detail panel beside it. Also known as a PR walkthrough or guided code review.",
+  id: "Peta review pull request: pohon fitur dari level tinggi turun ke kode. Pilih satu bagian di peta untuk membaca ringkasan, poin fokus review, dan diff-nya, lalu tandai yang sudah direview. Warna halaman menunjukkan mana yang baru, diubah, dihapus, atau kode lama yang dipakai ulang. Peta berupa daftar isi bernomor di kiri, kode di kanan. Nama lain: PR review map, walkthrough PR, guided code review.",
+  en: "Pull request review map: a feature tree that goes from high level down to the code. Pick a part on the map to read its summary, what to focus on and its diff, then mark it reviewed. The page colour shows what is new, modified, removed, or existing code that is reused. The map is a numbered table of contents on the left, the code is on the right. Also known as a PR walkthrough or guided code review.",
 };
 const escapeHtml = (text: string): string =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

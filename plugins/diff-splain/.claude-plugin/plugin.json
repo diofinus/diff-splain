@@ -1,9 +1,9 @@
 {
   "name": "diff-splain",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Map a PR into a top-down feature tree and review it by context",
-  "author": { "name": "<nama kamu>" },
-  "repository": "https://github.com/<owner>/pr-review-map",
+  "author": { "name": "Dio Finus" },
+  "repository": "https://github.com/diofinus/diff-splain",
   "license": "MIT",
   "keywords": ["code-review", "pull-request"]
 }

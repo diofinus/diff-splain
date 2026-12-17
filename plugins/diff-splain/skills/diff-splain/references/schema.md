@@ -38,6 +38,7 @@ interface ReviewNode {
   id: string;                   // kebab-case, equal to its key in "nodes"
   title: string;                // under 80 characters
   summary: string;              // under 400 characters
+  takeaways?: string[];         // what to focus on in review; at most 4, each under 140 characters
   kind: NodeKind;
   change: ChangeKind;
   refs: CodeRef[];              // empty for a pure group node
@@ -69,6 +70,8 @@ Errors stop the write. Fixes are applied and reported. Warnings are reported onl
 | `roots` and `nodes` missing or wrong type | error |
 | Node id not kebab-case, or `id` differs from its key | error |
 | Missing `title`; `kind` or `change` outside the lists | error |
+| `takeaways` that is not an array of strings | error |
+| Empty strings in `takeaways`, or an empty array | dropped without a message |
 | Child or root id that is not in `nodes` | error |
 | Unknown hunk id, or wildcard for a file not in the diff | error (the message lists the valid ids for that file) |
 | Hunk id listed under a ref with a different `path` | error |
@@ -84,7 +87,7 @@ Errors stop the write. Fixes are applied and reported. Warnings are reported onl
 | xref that points to a node later in reading order | warning (fine when the later feature really owns it) |
 | Hunks that no node owns | warning; the ids go into `unmapped` and show on the page |
 | Reused ref without `lines` | warning |
-| Empty summary; title over 80 or summary over 400 characters; depth over 6; root that is not a feature | warning |
+| Empty summary; title over 80 or summary over 400 characters; more than 4 takeaways, or one over 140 characters; depth over 6; root that is not a feature | warning |
 
 ## How `change` is derived
 
@@ -148,25 +151,35 @@ ids can shift.
 
 ## What the page shows
 
-- **Line map.** One numbered line per feature, each in its own hue. Every node is a station;
-  the fill says what happened to it: solid for new, half for modified, hollow for existing
-  code, struck through for removed. Rows read top to bottom, high level first.
-- **xref stubs** are interchanges: a dashed branch ending in a ringed dot, with the name of
-  the feature the node lives in. Selecting one jumps to the owner. The owner lists "also
-  used by" with each xref's note.
-- **Detail panel.** The path from the feature down, the node's title under a band in the
-  line's hue, state, summary, children, then the code: diff hunks for changed code, the
-  existing definition for reused code. A file that is entirely new is shown as plain code
-  with a green edge instead of a wall of green rows. Code gets light syntax colouring for
-  common languages; it is a per-line tokenizer, so multi-line strings and comments can be
-  coloured imperfectly. In PR mode each file links to its place in GitHub's "Files changed",
-  and reused code links to the file at the head SHA.
+- **Colour is the state.** Blue is new, yellow is modified, pink is removed, grey is existing
+  code and orange is unmapped. A node has the same colour on the map, on its sheet and in the
+  strip at the top. Every colour is also written out in the note ("New component", "Existing
+  util"), so nothing depends on colour alone.
+- **Map.** Every node is a numbered page in reading order, indented under its parent. The map
+  starts folded to a rail of those numbers; the button above it or `m` opens it. Its edge can
+  be dragged. Both choices are remembered in the browser.
+- **xref stubs** are outlined pages with the number of the node they point to. Selecting one
+  jumps to the owner. The note of the node that uses it lists it under "Uses"; the owner lists
+  "Also used by" with each xref's note.
+- **Sheets.** One feature is one continuous scroll, a sheet per node. The map follows the
+  scroll. A sheet has the node's number and title, and a note beside the code: kind and state,
+  line counts, the parent it sits inside, the summary, the takeaways as bullets under "Focus
+  on", then the xrefs. A node with no refs shows only the note.
+- **Code.** Diff hunks for changed code; for reused code the existing definition, closed until
+  the reader opens it. Code sits on the same panel on every sheet, with changed lines in blue
+  and pink. A hunk of only added or only removed lines gets one coloured edge instead of
+  colouring every row. Syntax colouring covers common languages; it is a per-line tokenizer, so
+  multi-line strings and comments can be coloured imperfectly. In PR mode each file links to
+  its place in GitHub's "Files changed", and reused code links to the file at the head SHA.
+- **Strip at the top.** One slice per node that owns hunks, as wide as its share of the changed
+  lines. The line under a slice lights up once the node is reviewed.
+- **Unmapped.** The last, orange page, listing every hunk no node owns.
+- **Progress.** Ticking "Reviewed" folds the sheet and counts the node's hunks. The total is
+  all hunks in the diff, so a full count means the whole diff was walked. The end of a feature
+  leads to the next one; the end of the diff leads to the first part not reviewed yet.
 - **Themes.** Light and dark, each with its own palette. The page follows the system by
   default; the switch in the top bar overrides it and is remembered in the browser.
-- **Unmapped.** A warning-coloured entry at the end of the diagram listing every hunk no
-  node owns.
-- **Progress.** Marking a node reviewed counts its hunks. The total is all hunks in the
-  diff, so 100% means the whole diff was walked. The bar has one segment per feature, sized
-  by its hunk count.
-- **Keys.** `j` and `k` move through nodes in reading order, `r` marks reviewed and
-  continues, `/` focuses search. Arrow keys work inside the diagram.
+- **Phone.** The map and the sheets are separate screens, and the system back gesture returns
+  to the map.
+- **Keys.** `j` and `k` move through nodes in reading order, `r` marks reviewed and continues,
+  `m` opens or folds the map, `/` opens it and focuses search. Arrow keys work inside the map.

@@ -11,8 +11,9 @@ the gap between those two orders is where review time goes.
 
 This skill closes that gap. You read the change, write a tree that starts at each feature and
 walks down to the code, and the bundled scripts check that tree against the diff and render it
-as one HTML page. The page shows the tree as a line diagram on the left and the selected
-part's summary and diff on the right.
+as one HTML page. The page shows the tree as a numbered table of contents on the left. On the
+right it shows one feature as a continuous run of sheets, one per part, each with its summary,
+its takeaways and its diff. Colour says whether a part is new, modified, removed or existing.
 
 Two properties make the result trustworthy, and both are enforced by script rather than by
 your judgement:
@@ -91,6 +92,10 @@ validator adds the rest.
     "orders-page-view": {
       "title": "OrdersPage wires filter, table and pagination",
       "summary": "Holds filter and page state and passes them to useOrders. Changing the filter resets to page 1.",
+      "takeaways": [
+        "today() uses the UTC date, so before 07:00 in Jakarta the range ends yesterday.",
+        "When the request fails, the error message and an empty table show together."
+      ],
       "kind": "page",
       "change": "new",
       "refs": [{ "path": "src/pages/orders/OrdersPage.tsx", "hunkIds": ["src/pages/orders/OrdersPage.tsx#1"] }],
@@ -121,10 +126,14 @@ How to shape the tree:
   node when they are one idea (a component and its stylesheet).
 - **Titles state intent.** Prefer "OrdersPage wires filter, table and pagination" to
   "OrdersPage.tsx". For reused code the plain symbol name is fine.
-- **Summaries are one or two sentences**: what this part does and why it exists, plus
-  anything a reviewer should not miss, such as a hard-coded limit, an assumption, or a path
-  with no test. Describe; do not give a verdict. The map orients the reviewer, it does not
-  replace them.
+- **Summaries are one or two sentences**: what this part does and why it exists.
+- **Takeaways are where the reviewer should look.** `takeaways` is an array of strings, shown
+  as bullets under the summary. One fact per string, one sentence, at most four, the most
+  important first. Good ones name a hard-coded limit, an assumption, an unhandled failure, a
+  side effect outside the diff, or a path with no test. Take each one from code you read, name
+  the thing it is about, and do not repeat the summary. Describe; do not give a verdict: the
+  map orients the reviewer, it does not replace them. Leave the field out when a part has
+  nothing to watch for, which is normal for reused code.
 - **Changed code claims hunks.** Give each ref its `path` and the `hunkIds` it owns. Use
   `"path#*"` to claim every hunk in a file. A hunk has exactly one owner: pick the node the
   hunk is mostly about, and mention the rest in that node's summary.
@@ -138,7 +147,8 @@ How to shape the tree:
   corrects yours. For a group node with no refs, your value stands.
 - **`kind`** is one of: feature, page, component, hook, store, api, util, type, style,
   config, test, other.
-- **Language.** Write titles and summaries in the language the user is talking to you in.
+- **Language.** Write titles, summaries and takeaways in the language the user is talking
+  to you in.
   Keep identifiers and paths as they are in the code.
 - **Size.** Aim for a tree the reviewer can hold in their head: about 5 to 10 nodes for a
   small PR, 30 to 60 for a large one, rarely more than five levels deep.
@@ -193,7 +203,7 @@ it as an observation.
 
 - Read-only towards the repository and GitHub: no checkout, no commits, no PR comments, no
   review submission. If the user wants comments posted, that is a separate request.
-- The page loads two web fonts from Google Fonts when online and falls back to system fonts
+- The page loads three web fonts from Google Fonts when online and falls back to system fonts
   offline. No code or PR data leaves the machine.
 - Review state (what the user ticked as reviewed) lives in the browser's local storage for
   that page. It is a convenience, not a record.

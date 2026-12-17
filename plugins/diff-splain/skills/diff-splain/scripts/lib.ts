@@ -34,6 +34,8 @@ export interface ReviewNode {
   id: string;
   title: string;
   summary: string;
+  /** What to focus on while reviewing this part, one point per string. Absent when there is none. */
+  takeaways?: string[];
   kind: NodeKind;
   change: ChangeKind;
   refs: CodeRef[];
@@ -362,6 +364,14 @@ export function validateReviewMap(raw: unknown, hunksFile: HunksFile, pr: PrMeta
     if (!summary) warnings.push(`${at}: empty "summary"; say what this part does and why it exists.`);
     else if (summary.length > 400) warnings.push(`${at}: summary is ${summary.length} characters; keep it under 400.`);
 
+    let takeaways: string[] = [];
+    if (Array.isArray(value.takeaways) && value.takeaways.every((t) => typeof t === "string")) {
+      takeaways = value.takeaways.map((t: string) => t.trim()).filter(Boolean);
+    } else if (value.takeaways !== undefined) errors.push(`${at}: "takeaways" must be an array of strings.`);
+    if (takeaways.length > 4) warnings.push(`${at}: ${takeaways.length} takeaways; keep the 4 that matter most.`);
+    const longest = Math.max(0, ...takeaways.map((t) => t.length));
+    if (longest > 140) warnings.push(`${at}: a takeaway is ${longest} characters; keep each under 140.`);
+
     let kind: NodeKind = "other";
     if (NODE_KINDS.includes(value.kind as NodeKind)) kind = value.kind as NodeKind;
     else errors.push(`${at}: "kind" must be one of ${NODE_KINDS.join(", ")}.`);
@@ -407,7 +417,7 @@ export function validateReviewMap(raw: unknown, hunksFile: HunksFile, pr: PrMeta
       }
     }
 
-    nodes[key] = { id: key, title, summary, kind, change: change ?? "modified", refs, children };
+    nodes[key] = { id: key, title, summary, ...(takeaways.length ? { takeaways } : {}), kind, change: change ?? "modified", refs, children };
   }
 
   const roots: string[] = [];

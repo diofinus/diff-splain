@@ -15,216 +15,253 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inconsolata:wght@400;600&family=Sofia+Sans:wght@400;600;700&family=Sofia+Sans+Semi+Condensed:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-/* Plan: a transit line map of one pull request.
-   Each feature is a numbered line with its own hue; every part of the change is a station.
-   A station's fill says what happened to that code: solid = new, half = modified,
-   hollow = already existed, struck = removed. A ringed dot is an interchange with another line.
-   Signage type (Overpass) throughout; the line map is the one loud element, the rest stays quiet.
-   Left: the map, read top to bottom. Right: the selected station's nameplate, summary and code. */
+/* Plan: a revised script.
+   When a film scene is revised, its pages are reprinted on coloured stock, so anyone holding the
+   script can see what changed without reading a label.
+   Here blue is new, yellow is modified, pink is removed, grey was already there and orange belongs
+   to no feature. The numbered page in the map and the sheet you read share that colour. Code always
+   sits on the same white panel; deeper blue and pink mark the lines that changed, so they stand out
+   from a blue or pink page too.
+   Left: the contents, folded to a rail of page numbers until the reader opens it.
+   Right: one feature as a continuous run of sheets, note beside code. */
 :root{
-  --paper:#F3F5F8; --surface:#FFFFFF; --ink:#10151C; --muted:#566273; --rule:#D5DBE4; --code-bg:#F8F9FB; --on-line:#FFFFFF;
-  --l0:#1F51E0; --l1:#C2296C; --l2:#077A70; --l3:#B8560B; --l4:#6B41CC; --l5:#3A7A1C;
-  --add-bg:#E2F4E8; --add-ink:#12683A; --del-bg:#FCE8E6; --del-ink:#A92A1E; --warn-bg:#FFEFC2; --warn-ink:#6F4B00;
-  --tk-k:#8A2DA8; --tk-s:#0B6B52; --tk-n:#9C4508; --tk-t:#1A54C9; --tk-c:#7A8494;
-  --font-display:"Overpass",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --font-body:"Overpass",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --font-mono:"Overpass Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
-  color-scheme:light;
+  color-scheme:light dark;
+  --binder:light-dark(#17352E,#0B1714); --binder-up:light-dark(#234A41,#172B26); --binder-line:light-dark(#3A5F56,#27403A);
+  --binder-ink:light-dark(#F0F6F3,#DCE7E3); --binder-mute:light-dark(#A9C2BA,#8FA8A0);
+  --ink:light-dark(#12201C,#E6EDEA); --mute:light-dark(#475551,#A9B6B2);
+  --old:light-dark(#E4EAE7,#222C29); --new:light-dark(#DDEBFC,#152A45); --mod:light-dark(#FDF2BC,#342D10); --rem:light-dark(#FBDCE2,#43202B); --orphan:light-dark(#FFDDBD,#43290F);
+  --code:light-dark(#FFFFFF,#121A17); --code-new:light-dark(#C6DDFB,#1F4577); --code-rem:light-dark(#F9C9D3,#66293A);
+  --old-pen:light-dark(#475551,#A9B6B2); --new-pen:light-dark(#1A4C9C,#93BEFA); --mod-pen:light-dark(#6C5100,#EBCF66); --rem-pen:light-dark(#A11D45,#FF9DB3); --orphan-pen:light-dark(#8A3D00,#FFB473);
+  /* Page colours on the binder stay bright in both themes. */
+  --old-tab:#DDE5E1; --new-tab:#A9CEFB; --mod-tab:#FBE17C; --rem-tab:#F9AEBF; --orphan-tab:#FFB67A; --tab-ink:#12201C;
+  --tk-k:light-dark(#6B2A94,#CDA6F5); --tk-s:light-dark(#08624C,#86D9BC); --tk-n:light-dark(#8C4400,#FFB680); --tk-t:light-dark(#1A4C9C,#9CC3FB); --tk-c:light-dark(#4F5C58,#ACB9B4);
+  --fold:.34s cubic-bezier(.3,.1,.1,1);
+  --sans:"Sofia Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --tight:"Sofia Sans Semi Condensed","Sofia Sans","Arial Narrow",system-ui,sans-serif;
+  --mono:"Inconsolata",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --paper:#0D1117; --surface:#141A22; --ink:#E7ECF2; --muted:#9BA7B6; --rule:#28313D; --code-bg:#0F141B; --on-line:#0D1117;
-  --l0:#7CA3FF; --l1:#FF7EAD; --l2:#3FCFBB; --l3:#FFB05E; --l4:#B89DFF; --l5:#9BD16B;
-  --add-bg:#11301F; --add-ink:#7FE0A8; --del-bg:#3A1917; --del-ink:#FF9D93; --warn-bg:#3A2E0B; --warn-ink:#F4CF66;
-  --tk-k:#D0A8FF; --tk-s:#7FDDBF; --tk-n:#FFB37A; --tk-t:#8DB4FF; --tk-c:#77818F;
-  color-scheme:dark;
-}}
-:root[data-theme="dark"]{
-  --paper:#0D1117; --surface:#141A22; --ink:#E7ECF2; --muted:#9BA7B6; --rule:#28313D; --code-bg:#0F141B; --on-line:#0D1117;
-  --l0:#7CA3FF; --l1:#FF7EAD; --l2:#3FCFBB; --l3:#FFB05E; --l4:#B89DFF; --l5:#9BD16B;
-  --add-bg:#11301F; --add-ink:#7FE0A8; --del-bg:#3A1917; --del-ink:#FF9D93; --warn-bg:#3A2E0B; --warn-ink:#F4CF66;
-  --tk-k:#D0A8FF; --tk-s:#7FDDBF; --tk-n:#FFB37A; --tk-t:#8DB4FF; --tk-c:#77818F;
-  color-scheme:dark;
-}
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
+[data-change="reused"]{--paper:var(--old);--pen:var(--old-pen);--tab:var(--old-tab)}
+[data-change="new"]{--paper:var(--new);--pen:var(--new-pen);--tab:var(--new-tab)}
+[data-change="modified"]{--paper:var(--mod);--pen:var(--mod-pen);--tab:var(--mod-tab)}
+[data-change="removed"]{--paper:var(--rem);--pen:var(--rem-pen);--tab:var(--rem-tab)}
+[data-change="orphan"]{--paper:var(--orphan);--pen:var(--orphan-pen);--tab:var(--orphan-tab)}
+
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;background:var(--paper);color:var(--ink);font:400 14px/1.5 var(--font-body);-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--binder);color:var(--ink);font:400 16px/1.5 var(--sans);-webkit-text-size-adjust:100%}
 button,input{font:inherit;color:inherit}
-:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-code{font-family:var(--font-mono)}
-a{color:inherit;text-underline-offset:2px}
-svg{display:block}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:left}
+a{color:inherit;text-underline-offset:3px}
+h1,h2,h3,p{margin:0}
+svg{display:block;flex:none}
+:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);color:var(--binder-ink)}
 
-#app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
-
-/* ---- top bar ---- */
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:12px 20px 11px;background:var(--surface);border-bottom:1px solid var(--rule)}
-.brand{display:flex;align-items:center;gap:8px;font:800 15px/1 var(--font-display);white-space:nowrap;padding-right:22px;border-right:1px solid var(--rule);align-self:stretch}
-.brand svg{color:var(--l0)}
-.pr{flex:1 1 300px;min-width:0}
-.ptitle{font:600 17px/1.3 var(--font-display);overflow-wrap:anywhere;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
-.pmeta{margin-top:3px;font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
-.pmeta code{font-size:12px;padding:1px 6px 0;border-radius:4px;background:var(--paper);color:var(--ink)}
-.chip{font:600 12.5px/1.5 var(--font-body);padding:2px 9px 0;border-radius:999px;white-space:nowrap}
-.chip.warn{background:var(--warn-bg);color:var(--warn-ink)}
-.prog{display:flex;flex-direction:column;gap:6px;align-items:flex-end;font-size:13px;white-space:nowrap}
-.segs{display:flex;gap:3px;width:230px;height:8px}
-.seg{flex:var(--w) 1 0;min-width:10px;border-radius:99px;background:var(--rule);overflow:hidden}
-.seg i{display:block;height:100%;width:var(--p,0%);background:var(--line);border-radius:99px;transition:width .25s}
-.theme{display:flex;padding:3px;border-radius:9px;background:var(--paper);border:1px solid var(--rule)}
-.theme button{display:grid;place-items:center;width:30px;height:26px;border:0;border-radius:6px;background:none;cursor:pointer;color:var(--muted)}
-.theme button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--rule)}
+/* ---- top: what is being reviewed, and how much of it is done ---- */
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:0 18px;padding:13px 18px 12px 20px}
+.pr{grid-column:1;grid-row:1;min-width:0}
+.top h1{font:800 21px/1.2 var(--tight);overflow-wrap:anywhere}
+.about{font-size:14.5px;color:var(--binder-mute);display:flex;flex-wrap:wrap;gap:0 12px}
+.about b{font-weight:600;color:var(--binder-ink);overflow-wrap:anywhere}
+.about .label{color:var(--orphan-tab);font-weight:600}
+.count{grid-column:2;grid-row:1;font-size:15px;line-height:34px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.icon{grid-column:-2/-1;grid-row:1;align-self:start;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;color:var(--binder-mute)}
+.icon:hover{background:var(--binder-up);color:var(--binder-ink)}
+.tomap{display:none}
+/* The whole diff edge-on: one slice per part, as wide as its share of the changed lines. */
+.edge{grid-column:1/-1;display:flex;gap:2px;margin-top:11px}
+.slice{flex:var(--w) 1 0;min-width:5px;height:17px;padding:0;background:linear-gradient(var(--tab),var(--tab)) top/100% 10px no-repeat;position:relative}
+.slice.first{margin-left:8px}
+.slice::after{content:"";position:absolute;inset:auto 0 0;height:3px;background:var(--binder-line)}
+.slice.done::after{background:var(--binder-ink)}
+.slice.now{background-size:100% 13px}
+.slice:hover{filter:brightness(1.08)}
 
 /* ---- layout ---- */
-/* --split is the width the reader dragged to. The clamp keeps the map at 360px or more and the detail at 420px or more. */
-.main{min-height:0;display:grid;grid-template-columns:clamp(360px,var(--split,41.667%),calc(100% - 421px)) 1px minmax(0,1fr)}
-.split{position:relative;z-index:2;background:var(--rule);cursor:col-resize;touch-action:none;-webkit-user-select:none;user-select:none}
-.split::before{content:"";position:absolute;inset:0 -6px 0 -4px}
-.split::after{content:"";position:absolute;inset:0 -1px;background:var(--ink);opacity:0;transition:opacity .15s}
+/* --split is the width the reader dragged to. The clamp keeps the map at 360px or more and the sheets at 420px or more.
+   It is in vw so the map keeps its full width while the column around it folds. */
+.main{--map:clamp(360px,var(--split,30vw),calc(100vw - 420px));min-height:0;display:grid;grid-template-columns:var(--map) 0 minmax(0,1fr)}
+.split{position:relative;z-index:4;cursor:col-resize;touch-action:none;-webkit-user-select:none;user-select:none;outline:none}
+.split::before{content:"";position:absolute;inset:0 -7px 0 -5px}
+.split::after{content:"";position:absolute;inset:0 -2px;background:var(--binder-ink);opacity:0;transition:opacity .15s}
 .split:hover::after,.split:active::after,.split:focus-visible::after{opacity:1}
-.split:focus-visible{outline:none}
 @media (pointer:coarse){.split::before{inset:0 -14px}}
-.pane-tree{min-height:0;min-width:0;display:flex;flex-direction:column}
-.pane-detail{container-type:inline-size;min-height:0;min-width:0;overflow:auto;background:var(--surface);display:flex;flex-direction:column}
 
-/* ---- tools and legend around the map ---- */
-.tools{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:10px 12px 10px 14px}
-.search{flex:1 1 160px;min-width:120px;padding:6px 11px 5px;border-radius:8px;border:1px solid var(--rule);background:var(--surface)}
-.search::placeholder{color:var(--muted)}
-.ghost{background:none;border:0;padding:5px 7px 4px;border-radius:6px;cursor:pointer;color:var(--muted);font-size:13px}
-.ghost:hover{color:var(--ink);background:var(--surface)}
-.foot{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:8px 14px;border-top:1px solid var(--rule)}
-.legend{display:flex;flex-wrap:wrap;gap:2px 4px}
-.lg{display:inline-flex;align-items:center;gap:6px;padding:4px 8px 3px 6px;border:0;border-radius:6px;background:none;cursor:pointer;font-size:13px;--line:var(--ink)}
-.lg:hover{background:var(--surface)}
-.lg[aria-pressed="false"]{opacity:.4;text-decoration:line-through}
-.lg .n{color:var(--muted);font-variant-numeric:tabular-nums}
-.keys{font-size:12.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px}
-kbd{font:600 11.5px/1.4 var(--font-mono);padding:1px 5px 0;border:1px solid var(--rule);border-radius:4px;background:var(--surface);color:var(--ink)}
+/* ---- the map: a table of contents ---- */
+.map{min-height:0;min-width:0;display:flex;flex-direction:column;font-family:var(--tight)}
+.tools{display:flex;gap:12px;align-items:center;padding:8px 16px 10px 15px;font-size:15px;white-space:nowrap}
+.search{flex:1 1 100px;min-width:0;text-overflow:ellipsis;height:34px;padding:0 12px;border-radius:17px;border:1px solid transparent;background:var(--binder-up);color:var(--binder-ink);color-scheme:dark}
+.search::placeholder{color:var(--binder-mute)}
+.tools button{color:var(--binder-mute);padding:4px 0}
+.tools button:hover{color:var(--binder-ink);text-decoration:underline;text-underline-offset:3px}
+.tree{flex:1;min-height:0;overflow:auto;padding:4px 0 28px 10px;scrollbar-width:thin;scrollbar-color:var(--binder-line) transparent}
+.row{display:flex;align-items:flex-start;min-height:44px;padding:8px 12px 8px 10px;border-radius:5px 0 0 5px;cursor:pointer;font-size:16.5px;line-height:1.25}
+.row:hover{background:var(--binder-up)}
+.row:focus-visible{outline-offset:-2px}
+.row.root{font-size:19px;font-weight:800}
+.row.root:not(:first-child){margin-top:24px}
+.row.dim{opacity:.3}
+.row[aria-selected="true"]{background:var(--paper);color:var(--ink)}
+.in{flex:0 0 21px;align-self:stretch;margin:-8px 0;border-left:1px solid var(--binder-line);transform:translateX(12px)}
+.row[aria-selected="true"] .in{border-color:color-mix(in srgb,var(--pen) 45%,transparent)}
+.pg{flex:none;display:grid;place-items:center;min-width:24px;height:28px;padding:1px 3px 0;border-radius:2px;background:var(--tab);color:var(--tab-ink);font:600 13.5px/1 var(--tight);font-variant-numeric:tabular-nums}
+.row[aria-selected="true"] .pg{box-shadow:0 0 0 1.5px var(--pen)}
+.ref>.pg{background:none;color:inherit;box-shadow:inset 0 0 0 1.5px var(--tab)}
+.name{flex:1;min-width:0;padding:4px 12px 3px 12px;overflow-wrap:anywhere}
+.row.root .name{padding-top:2px}
+.row.done .name{opacity:.62}
+.ref .name{color:var(--binder-mute)}
+.size{flex:none;padding-top:5px;font-size:15px;font-weight:400;color:var(--binder-mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.row[aria-selected="true"] .size{color:var(--mute)}
+.map .pl{color:var(--new-tab)} .map .mi{color:var(--rem-tab)}
+.pl,.row[aria-selected="true"] .pl{color:var(--new-pen)} .mi,.row[aria-selected="true"] .mi{color:var(--rem-pen)}
+.tick{flex:0 0 20px;display:grid;place-items:center;height:28px}
+.tw{flex:0 0 26px;display:flex;align-items:center;justify-content:flex-end;gap:2px;height:28px;font-size:14px;font-weight:400;font-variant-numeric:tabular-nums;opacity:.75}
+button.tw:hover{opacity:1}
+.chev{transition:transform .15s}
+[aria-expanded="false"]>.chev{transform:rotate(-90deg)}
+.foot{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;justify-content:space-between;padding:9px 16px 11px 20px;border-top:1px solid var(--binder-line);font-size:15px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px}
+.lg{display:inline-flex;align-items:center;gap:7px;padding:3px 0}
+.lg i{width:12px;height:15px;border-radius:1.5px;background:var(--tab)}
+.lg span{color:var(--binder-mute);font-variant-numeric:tabular-nums}
+.lg[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
+.keys{display:flex;gap:14px;color:var(--binder-mute)}
+kbd{font:600 15px/1 var(--tight);color:var(--binder-ink);margin-right:4px}
 
-/* ---- the line map ---- */
-.tree{flex:1;min-height:0;overflow:auto;padding:4px 10px 28px}
-.row,.kid{display:flex;align-items:stretch;position:relative;border-radius:6px;cursor:pointer}
-.row{min-height:40px}
-.row:hover,.kid:hover{background:color-mix(in srgb,var(--line) 9%,transparent)}
-.row[aria-selected="true"]{background:color-mix(in srgb,var(--line) 15%,transparent);box-shadow:inset 3px 0 0 var(--line)}
-.row:focus-visible{outline:2px solid var(--line);outline-offset:-2px}
-.row.dim{opacity:.28}
-.row.root{min-height:42px}
-.row.root:not(:first-child){margin-top:18px}
-.row.flash{animation:flash 1.1s ease-out}
-@keyframes flash{from{background:color-mix(in srgb,var(--line) 45%,transparent)}}
-.g,.stn{position:relative;flex:0 0 28px}
-.g.v::before,.g.t::before,.stn.open::before{content:"";position:absolute;left:12.5px;top:0;bottom:0;width:3px;background:var(--line)}
-.stn.open::before{top:20px}
-.g.t::after,.g.l::after{content:"";position:absolute;left:12.5px;top:0;width:24px;height:21.5px;border:solid var(--line);border-width:0 0 3px 3px;border-bottom-left-radius:12px}
-.dot{position:absolute;z-index:1;left:6px;top:12px;width:16px;height:16px;border-radius:50%;border:3px solid var(--line);background:var(--surface)}
-.dot.inline{position:static;display:inline-block;flex:none}
-[data-change="new"]>.dot{background:var(--line)}
-[data-change="modified"]>.dot{background:linear-gradient(90deg,var(--line) 50%,var(--surface) 50%)}
-[data-change="removed"]>.dot{background:linear-gradient(135deg,var(--surface) 40%,var(--line) 40%,var(--line) 60%,var(--surface) 60%)}
-.bul{display:inline-block;flex:none;width:24px;height:24px;border-radius:7px;background:var(--line);color:var(--on-line);font:800 13.5px/25px var(--font-display);text-align:center;font-variant-numeric:tabular-nums}
-.stn>.bul{position:absolute;z-index:1;left:2px;top:8px}
-.bul.sm{width:20px;height:20px;border-radius:6px;font-size:12px;line-height:21px}
-.bul[data-change="modified"],.bul[data-change="removed"]{background:var(--surface);color:var(--line);box-shadow:inset 0 0 0 3px var(--line)}
-.x>.g.t::after,.x>.g.l::after{border-style:dashed}
-.x .dot{background:radial-gradient(circle,var(--oline) 0 3px,var(--surface) 3.6px)}
-.row.unm{--line:var(--warn-ink);margin-top:18px;background:var(--warn-bg);color:var(--warn-ink)}
-.row.unm .dot{left:7px;top:13px;width:14px;height:14px;border-radius:3px;transform:rotate(45deg);background:var(--warn-ink)}
-.lbl{flex:1;min-width:0;padding:9px 8px 8px 4px;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
-.ttl{font-weight:600;overflow-wrap:anywhere}
-.row.root .ttl{font:800 17px/1.3 var(--font-display)}
-.c-reused .ttl,.x .ttl{font-weight:400}
-.row.done .ttl{color:var(--muted)}
-.knd{color:var(--muted);font-size:12.5px}
-.knd b{font-weight:600;color:var(--oline)}
-.rt{flex:none;min-width:58px;text-align:right;padding:10px 2px 0 6px;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-.pl{color:var(--add-ink)} .mi{color:var(--del-ink)}
-.ck{flex:0 0 18px;padding-top:9px;color:var(--add-ink);font-weight:800;text-align:center}
-.tw{flex:none;min-width:26px;height:40px;display:inline-flex;align-items:center;justify-content:center;gap:3px;background:none;border:0;padding:0 5px;cursor:pointer;color:var(--muted);border-radius:6px;font-size:12px;font-variant-numeric:tabular-nums}
-button.tw:hover{color:var(--ink)}
-.tw svg{transition:transform .15s}
-.tw[aria-expanded="false"] svg{transform:rotate(-90deg)}
-
-/* ---- detail: the station ---- */
-.detail{flex:1;width:100%;max-width:1040px;padding:18px 28px 32px;--line:var(--ink)}
-.back{display:none}
-.crumbs{display:flex;flex-wrap:wrap;gap:3px 7px;align-items:center;font-size:13px;color:var(--muted);min-height:22px}
-.crumbs button{background:none;border:0;padding:0;cursor:pointer;color:inherit;text-align:left}
-.crumbs button:hover{color:var(--ink);text-decoration:underline}
-.plate{border-top:6px solid var(--line);margin:10px 0 16px;padding-top:14px}
-.plate h1{font:800 29px/1.12 var(--font-display);margin:0 0 9px;text-wrap:balance;overflow-wrap:anywhere}
-.facts{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;font-size:14px;color:var(--muted)}
-.facts .rt{min-width:0;padding:0;font-size:inherit}
-.state{display:inline-flex;align-items:center;gap:7px;font-weight:600;color:var(--ink)}
-.ok{color:var(--add-ink);font-weight:600}
-.sum{font-size:16.5px;line-height:1.55;max-width:68ch;margin:0 0 16px}
-.note{max-width:68ch;margin:0 0 16px;padding:10px 14px 9px;border-left:3px solid var(--line);background:color-mix(in srgb,var(--line) 7%,transparent);border-radius:0 6px 6px 0}
-.note.warn{border-color:var(--warn-ink);background:var(--warn-bg);color:var(--warn-ink)}
-h2.sec{font:600 13.5px/1.2 var(--font-body);color:var(--muted);margin:24px 0 6px}
-.kids,.users{max-width:68ch}
-.kid{width:100%;min-height:38px;padding:0;border:0;background:none;text-align:left}
-.kid .lbl{padding:8px 8px 7px 4px}
-.kid .rt{padding-top:9px}
-.kid.flat{align-items:center;gap:10px;padding:0 0 0 6px}
-.file{border:1px solid var(--rule);border-radius:6px;overflow:hidden;margin:0 0 16px;background:var(--code-bg)}
-.fh{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline;padding:8px 12px 6px;background:var(--surface);border-bottom:1px solid var(--rule);font-size:13px}
-.fp{font:400 12.5px/1.5 var(--font-mono);color:var(--muted);overflow-wrap:anywhere}
-.fp b{font-weight:600;color:var(--ink)}
-.fh .sp{flex:1}
-.fh .st{color:var(--muted)}
-.fh .rt{min-width:0;padding:0;font-size:inherit}
-.hh{font:400 12px/1.5 var(--font-mono);color:var(--muted);padding:4px 12px 3px;background:color-mix(in srgb,var(--rule) 38%,transparent);overflow-wrap:anywhere}
-.hunk+.hunk{border-top:1px solid var(--rule)}
-.scroll{overflow-x:auto}
-.scroll.allnew{border-left:3px solid var(--add-ink)}
-table.code{border-collapse:collapse;min-width:100%;font:400 12.5px/1.62 var(--font-mono);tab-size:2}
-.code td{padding:0 8px;white-space:pre;vertical-align:top}
-.code tr:first-child td{padding-top:5px} .code tr:last-child td{padding-bottom:5px}
-.code .ln{width:1%;min-width:38px;text-align:right;color:var(--muted);user-select:none;font-variant-numeric:tabular-nums;opacity:.75}
-.code .sg{width:1%;padding:0 2px 0 6px;user-select:none;font-weight:600}
-.code tr.add{background:var(--add-bg)} .code tr.add .sg{color:var(--add-ink)}
-.code tr.del{background:var(--del-bg)} .code tr.del .sg{color:var(--del-ink)}
-.code tr.meta td{color:var(--muted);font-style:italic}
-.allnew .code tr.add{background:none}
-.allnew .code td.ln:first-child,.allnew .code td.sg{display:none}
-.tk-k{color:var(--tk-k)} .tk-s{color:var(--tk-s)} .tk-n{color:var(--tk-n)} .tk-t{color:var(--tk-t)} .tk-c{color:var(--tk-c);font-style:italic}
-.empty{padding:10px 12px;color:var(--muted);font-size:13px}
-.acts{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 28px;background:var(--surface);border-top:1px solid var(--rule)}
-.btn{font-weight:600;padding:8px 14px 6px;border-radius:8px;border:1px solid var(--rule);background:var(--surface);cursor:pointer}
-.btn:hover:not(:disabled){border-color:var(--muted)}
-.btn.pri{background:var(--ink);color:var(--paper);border-color:var(--ink)}
-.btn:disabled{opacity:.35;cursor:default}
-.btn.nav{display:flex;flex-direction:column;justify-content:center;max-width:250px;padding:5px 12px 3px;text-align:left;font-size:13px;line-height:1.3}
-.btn.nav.next{text-align:right}
-.btn.nav small{font-size:11.5px;font-weight:400;color:var(--muted)}
-.btn.nav span{overflow-wrap:anywhere}
-.acts .sp{flex:1}
-@container (max-width:560px){
-  .acts{display:grid;grid-template-columns:1fr 1fr}
-  .acts>:first-child{grid-column:1/-1}
-  .acts .sp,.btn.nav span{display:none}
-  .btn.nav{max-width:none;padding-block:8px 6px}
+/* The rail: the same list, clipped to its page numbers. The tree is as wide as before, so nothing rewraps. */
+.tools .fold-map{flex:none;display:grid;place-items:center;width:34px;height:34px;padding:0;border-radius:50%}
+.tools .fold-map:hover{background:var(--binder-up)}
+@media (min-width:861px){
+  .map{overflow:clip}
+  .tools,.tree,.foot{width:var(--map)}
+  .reader{grid-column:3}
+  .name,.size,.tick,.tw,.in,.foot,.tools>:not(.fold-map){transition:opacity .2s .1s}
+  .pg{transition:transform var(--fold)}
+  .main.rail{grid-template-columns:64px 0 minmax(0,1fr)}
+  .rail .split{visibility:hidden}
+  .rail :is(.name,.size,.tick,.tw,.in,.ref,.foot,.tools>:not(.fold-map)){opacity:0;visibility:hidden;transition:opacity .12s,visibility 0s .12s}
+  .rail .pg{transform:translateX(calc(var(--lv)*-21px))}
+  .rail .row{height:40px;min-height:0;padding-block:6px;overflow:clip}
+  .rail .row.root:not(:first-child){margin-top:16px}
+  .rail :is(.row.ref,.foot){height:0;padding-block:0;border-width:0;overflow:clip}
 }
-.blank{padding:40px 28px;max-width:60ch;font-size:16px}
 
+/* ---- the sheets ---- */
+.reader{position:relative;min-height:0;min-width:0;overflow:auto;container-type:inline-size;color:var(--ink)}
+.reader:focus-visible{outline-offset:-3px}
+.sheet{background:var(--paper);margin-bottom:3px}
+.head{position:sticky;top:0;z-index:3;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:0 14px;padding:13px 24px 12px 28px;background:var(--paper)}
+.no{font:800 25px/30px var(--tight);color:var(--pen);font-variant-numeric:tabular-nums;min-width:30px}
+.head h2{font:800 25px/30px var(--tight);overflow-wrap:anywhere;text-wrap:pretty}
+.fold{display:inline;font:inherit}
+.fold .chev{display:inline-block;margin-left:7px;vertical-align:-1px;color:var(--pen);opacity:0}
+.fold:hover .chev,.fold:focus-visible .chev,.fold[aria-expanded="false"] .chev{opacity:1}
+.mark{display:flex;align-items:center;gap:8px;min-height:32px;padding:2px 12px 1px 9px;border-radius:5px;border:1.5px solid var(--pen);font:600 15.5px/1.2 var(--sans);cursor:pointer;white-space:nowrap}
+.mark:hover{background:color-mix(in srgb,var(--pen) 12%,transparent)}
+.mark:focus-within{outline:2px solid var(--ink);outline-offset:2px}
+.mark input{width:17px;height:17px;margin:0;accent-color:var(--pen);outline:none;cursor:pointer}
+.sheet.done .mark{border-color:transparent}
+.sheet.shut h2,.sheet.shut .no{opacity:.66}
+.body{display:grid;grid-template-columns:minmax(0,1fr);gap:18px 34px;padding:2px 24px 34px 28px}
+.facts{display:flex;flex-wrap:wrap;gap:0 12px;font-size:15.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.facts b{font-weight:700;color:var(--pen)}
+.within{font-size:15.5px;line-height:1.4;color:var(--mute)}
+.link{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;overflow-wrap:anywhere}
+.link:hover{text-decoration-thickness:2px}
+.notes{max-width:64ch}
+.say{font-size:17.5px;line-height:1.48;margin-top:8px;text-wrap:pretty}
+.notes h3{font:600 15.5px/1.3 var(--sans);color:var(--mute);margin:18px 0 6px}
+.focus h3{color:var(--pen);font-weight:700}
+.focus ul{margin:0;padding:0 0 0 18px;list-style:square;font-size:16.5px;line-height:1.4}
+.focus li+li{margin-top:7px}
+.focus li::marker{color:var(--pen)}
+.see{display:flex;gap:10px;align-items:flex-start;width:100%;padding:4px 0;font-size:15.5px;line-height:1.35}
+.see .pg{box-shadow:0 0 0 1.5px var(--pen)}
+.see small{display:block;font-size:15px;color:var(--mute)}
+.see:hover .link{text-decoration-thickness:2px}
+.sheet.cover .head{padding-top:26px}
+.sheet.cover h2,.sheet.cover .no{font-size:42px;line-height:44px}
+.sheet.cover .fold .chev{vertical-align:5px}
+.sheet.cover .say{font-size:20.5px;line-height:1.42}
+.sheet.cover.shut .head{padding-top:13px}
+.sheet.cover.shut h2,.sheet.cover.shut .no{font-size:25px;line-height:30px}
+
+/* ---- code: always the same panel, whatever the sheet ---- */
+.file+.file{margin-top:24px}
+.path{display:flex;flex-wrap:wrap;gap:0 14px;align-items:baseline;font:400 15.5px/1.45 var(--tight);color:var(--mute);margin-bottom:7px}
+.path b{font-weight:600;color:var(--ink)}
+.path span:first-child{overflow-wrap:anywhere}
+.path a{margin-left:auto}
+.at{font:400 15px/1.4 var(--tight);color:var(--mute);margin:14px 0 5px;overflow-wrap:anywhere}
+.scroll{overflow-x:auto;background:var(--code);border-radius:4px;padding:6px 0}
+table{border-collapse:collapse;min-width:100%;font:400 15px/1.5 var(--mono);tab-size:2}
+td{padding:0 10px;white-space:pre;vertical-align:top}
+.ln{width:1%;min-width:36px;padding:0 6px;text-align:right;color:var(--mute);user-select:none;-webkit-user-select:none;font-variant-numeric:tabular-nums;opacity:.8}
+.sg{width:1%;padding:0 0 0 8px;user-select:none;-webkit-user-select:none;font-weight:600}
+tr.add{background:var(--code-new)} tr.add .sg{color:var(--new-pen)}
+tr.del{background:var(--code-rem)} tr.del .sg{color:var(--rem-pen)}
+tr.meta td{color:var(--mute);font-family:var(--tight)}
+/* Nothing but added or removed lines: one stripe says it once instead of colouring every row. */
+.all-new{box-shadow:inset 5px 0 0 var(--new-pen)} .all-gone{box-shadow:inset 5px 0 0 var(--rem-pen)}
+.plain tr{background:none} .plain .sg{display:none}
+.plain .ln:first-child,.all-gone .ln:nth-child(2){display:none}
+.all-gone .ln:first-child{display:table-cell}
+.plain .ln{padding-left:12px;min-width:44px}
+.tk-k{color:var(--tk-k)} .tk-s{color:var(--tk-s)} .tk-n{color:var(--tk-n)} .tk-t{color:var(--tk-t)} .tk-c{color:var(--tk-c)}
+.none{color:var(--mute)}
+details summary{cursor:pointer;font-size:15.5px;padding:3px 0;width:fit-content}
+details summary:hover{text-decoration:underline;text-underline-offset:3px}
+details .scroll{margin-top:6px}
+
+/* ---- after the last sheet ---- */
+/* Tall enough that the last sheet can still reach the top of the pane. */
+.end{min-height:calc(100vh - 170px);padding:34px 28px;color:var(--binder-ink);font-size:19px}
+.end p{max-width:46ch}
+.go{display:flex;align-items:center;gap:14px;margin-top:16px;padding:12px 20px 12px 14px;border-radius:5px;background:var(--tab);color:var(--tab-ink);font:800 21px/1.2 var(--tight)}
+.go .pg{background:none;box-shadow:inset 0 0 0 1.5px var(--tab-ink)}
+.go:hover{filter:brightness(1.06)}
+.blank{padding:40px 28px;max-width:60ch;color:var(--binder-ink)}
+
+@container (min-width:880px){
+  .body{grid-template-columns:minmax(0,280px) minmax(0,1fr)}
+  .notes.wide,.notes.wide+div{grid-column:1/-1}
+  .notes.wide{display:grid;grid-template-columns:minmax(0,64ch) minmax(0,60ch);gap:0 48px;max-width:none}
+  .notes.wide .focus h3{margin-top:0}
+  .notes:not(.wide){position:sticky;top:62px;align-self:start;max-height:calc(100vh - 180px);overflow:auto;scrollbar-width:thin;margin:0 -3px;padding:0 3px}
+}
+@container (max-width:520px){
+  .head{padding:11px 14px 10px 16px;gap:0 10px}
+  .body{padding:2px 16px 28px}
+  .no,.head h2{font-size:21px;line-height:26px}
+  .no{min-width:0}
+  .mark{min-height:28px;padding:1px 9px 0 7px;font-size:15px}
+  .sheet.cover h2,.sheet.cover .no{font-size:31px;line-height:34px}
+  .sheet.cover .head{padding-top:18px}
+  .end{padding:28px 16px}
+}
 @media (max-width:860px){
-  .top{padding:10px 16px;gap:8px 14px}
-  .brand{border:0;padding:0}
-  .pr{flex-basis:100%;order:3}
-  .prog{align-items:flex-start;order:4}
-  .theme{margin-left:auto}
+  .top{padding:12px 14px 10px 16px}
+  .top h1{font-size:19px}
+  .pr{grid-column:1/-2}
+  .count{grid-column:1/-1;grid-row:2;margin-top:6px;line-height:1.4}
+  .edge{margin-top:8px}
   .main{grid-template-columns:minmax(0,1fr)}
-  .split,.pane-detail{display:none}
-  body.show-detail .pane-tree{display:none}
-  body.show-detail .pane-detail{display:flex}
-  .back{display:inline-block;position:sticky;top:10px;z-index:2;margin:0 0 14px}
-  .detail{padding:16px 16px 24px}
-  .acts{padding:10px 16px}
-  .plate h1{font-size:23px}
-  .keys,.btn.nav span{display:none}
+  .split,.reader,.keys,.tools .fold-map{display:none}
+  .tools,.foot{padding-left:16px}
+  .tree{padding-left:8px}
+  .in{margin:-7px 0}
+  /* Reading on a phone: the title gives way, so the sheet gets the room. */
+  .show-detail .map,.show-detail .pr{display:none}
+  .show-detail .reader{display:block}
+  .show-detail .top{grid-template-columns:auto minmax(0,1fr) auto;padding-top:8px}
+  .show-detail .tomap{display:flex;align-items:center;gap:6px;height:36px;padding:0 14px 0 10px;border-radius:18px;background:var(--binder-up);font-weight:600}
+  .show-detail .count{grid-column:2;grid-row:1;margin:0;line-height:36px}
 }
 </style>
 </head>
@@ -232,16 +269,13 @@ table.code{border-collapse:collapse;min-width:100%;font:400 12.5px/1.62 var(--fo
 <div id="app">
   <header class="top" id="top"></header>
   <div class="main" id="main">
-    <section class="pane-tree" id="pane-tree">
+    <section class="map" id="map">
       <div class="tools" id="tools"></div>
       <div class="tree" id="tree" role="tree"></div>
       <div class="foot" id="foot"></div>
     </section>
-    <div class="split" id="split" role="separator" aria-orientation="vertical" aria-controls="pane-tree" tabindex="0"></div>
-    <section class="pane-detail" id="pane-detail">
-      <article class="detail" id="detail"></article>
-      <footer class="acts" id="acts"></footer>
-    </section>
+    <div class="split" id="split" role="separator" aria-orientation="vertical" aria-controls="map" tabindex="0"></div>
+    <section class="reader" id="reader" tabindex="0"></section>
   </div>
 </div>
 <script>window.__PRM__ = /*__PRM_DATA__*/null;</script>
@@ -252,68 +286,69 @@ const D = window.__PRM__;
 const byId = (id) => document.getElementById(id);
 
 // ---- text ----------------------------------------------------------------
+const capital = (text) => text[0].toUpperCase() + text.slice(1);
 const STR = {
   id: {
-    brand: 'Peta review',
     noData: 'Halaman ini belum berisi data. Jalankan scripts/build.ts pada folder hasil collect untuk mengisinya.',
     change: { new: 'Baru', modified: 'Diubah', reused: 'Lama', removed: 'Dihapus' },
     changeHint: { new: 'Ditambahkan di perubahan ini', modified: 'Sudah ada, diubah di sini', reused: 'Sudah ada, tidak diubah', removed: 'Dihapus di perubahan ini' },
-    kind: { feature: 'fitur', page: 'halaman', component: 'komponen', hook: 'hook', store: 'store', api: 'API', util: 'util', type: 'tipe', style: 'gaya', config: 'konfigurasi', test: 'tes', other: 'lainnya' },
+    kind: { feature: 'fitur', page: 'halaman', component: 'komponen', hook: 'hook', store: 'store', api: 'API', util: 'util', type: 'tipe', style: 'gaya', config: 'konfigurasi', test: 'tes', other: 'kode' },
+    what: (change, kind) => capital(kind) + ' ' + change.toLowerCase(),
+    within: 'di dalam',
     fileStatus: { added: 'file baru', modified: 'file diubah', deleted: 'file dihapus', renamed: 'file dipindah' },
     unchanged: 'tidak diubah',
     unmapped: 'Belum terpetakan',
     unmappedSum: 'Perubahan ini ada di diff tetapi tidak masuk ke fitur mana pun. Periksa satu per satu: bisa jadi perubahan yang tidak disengaja.',
     hunks: (n) => n + ' hunk',
     progress: (a, b) => a + ' dari ' + b + ' hunk direview',
-    featureOf: (i, n) => 'Fitur ' + i + ' dari ' + n,
     search: 'Cari judul atau path',
     expandAll: 'Buka semua', collapseAll: 'Tutup semua',
-    inside: 'Di dalamnya', usedBy: 'Dipakai juga oleh', code: 'Kode',
-    livesIn: 'ada di',
-    reusedNote: 'Kode ini sudah ada sebelumnya dan tidak diubah. Cukup pahami perannya; tidak ada diff untuk direview.',
-    existingDef: 'definisi yang sudah ada',
-    lines: (a, b) => 'baris ' + a + '–' + b,
+    focus: 'Fokus review', uses: 'Memakai', usedBy: 'Dipakai juga oleh',
+    showDef: (a, b) => 'Lihat definisinya, baris ' + a + ' sampai ' + b,
+    lines: (a, b) => (a === b ? 'Baris ' + a : 'Baris ' + a + ' sampai ' + b),
     openGithub: 'Buka di GitHub',
-    mark: 'Tandai sudah direview, lanjut', unmark: 'Batalkan tanda',
-    prev: 'Sebelumnya', next: 'Berikutnya', back: 'Kembali ke peta',
+    reviewed: 'Direview', back: 'Peta',
     synthetic: 'Perubahan tingkat file (biner, pindah nama, atau mode). Tidak ada baris untuk ditampilkan.',
     truncated: (n) => n + ' baris berikutnya tidak ditampilkan di sini',
     noSnippet: 'Cuplikan kode tidak disertakan.',
-    into: 'ke', reviewed: 'sudah direview', toggle: 'Buka atau tutup cabang',
-    keyMove: 'pindah', keyMark: 'tandai', keySearch: 'cari',
+    into: 'ke', toggle: 'Buka atau tutup cabang',
+    nextUp: 'Fitur ini selesai sampai di sini. Berikutnya:',
+    endLeft: (n) => 'Ini akhir diff. Masih ada ' + n + ' hunk yang belum direview, mulai dari:',
+    endDone: 'Seluruh diff sudah direview.',
+    keyMove: 'pindah', keyMark: 'tandai', keySearch: 'cari', keyMap: 'peta',
     filterBy: 'Legenda. Klik untuk meredupkan atau menampilkan.',
-    theme: 'Tema', light: 'Terang', dark: 'Gelap', path: 'Jalur', split: 'Lebar peta',
+    toLight: 'Ganti ke tema terang', toDark: 'Ganti ke tema gelap', split: 'Lebar peta', openMap: 'Buka peta', foldMap: 'Lipat peta',
   },
   en: {
-    brand: 'Review map',
     noData: 'This page has no data yet. Run scripts/build.ts on the folder that collect produced.',
     change: { new: 'New', modified: 'Modified', reused: 'Existing', removed: 'Removed' },
     changeHint: { new: 'Added in this change', modified: 'Already existed, changed here', reused: 'Already existed, not changed', removed: 'Removed in this change' },
-    kind: { feature: 'feature', page: 'page', component: 'component', hook: 'hook', store: 'store', api: 'API', util: 'util', type: 'type', style: 'style', config: 'config', test: 'test', other: 'other' },
+    kind: { feature: 'feature', page: 'page', component: 'component', hook: 'hook', store: 'store', api: 'API', util: 'util', type: 'type', style: 'style', config: 'config', test: 'test', other: 'code' },
+    what: (change, kind) => change + ' ' + kind,
+    within: 'inside',
     fileStatus: { added: 'new file', modified: 'file modified', deleted: 'file deleted', renamed: 'file moved' },
     unchanged: 'not changed',
     unmapped: 'Unmapped',
     unmappedSum: 'These changes are in the diff but belong to no feature. Check each one: it may be an unintended change.',
     hunks: (n) => n + (n === 1 ? ' hunk' : ' hunks'),
     progress: (a, b) => a + ' of ' + b + ' hunks reviewed',
-    featureOf: (i, n) => 'Feature ' + i + ' of ' + n,
     search: 'Search title or path',
     expandAll: 'Expand all', collapseAll: 'Collapse all',
-    inside: 'Inside', usedBy: 'Also used by', code: 'Code',
-    livesIn: 'lives in',
-    reusedNote: 'This code already existed and is not changed. Understand its role; there is no diff to review.',
-    existingDef: 'existing definition',
-    lines: (a, b) => 'lines ' + a + '–' + b,
+    focus: 'Focus on', uses: 'Uses', usedBy: 'Also used by',
+    showDef: (a, b) => 'Show the definition, lines ' + a + ' to ' + b,
+    lines: (a, b) => (a === b ? 'Line ' + a : 'Lines ' + a + ' to ' + b),
     openGithub: 'Open on GitHub',
-    mark: 'Mark reviewed, continue', unmark: 'Unmark',
-    prev: 'Previous', next: 'Next', back: 'Back to map',
+    reviewed: 'Reviewed', back: 'Map',
     synthetic: 'File-level change (binary, rename, or mode). No lines to show.',
     truncated: (n) => n + ' more lines are not shown here',
     noSnippet: 'Code excerpt not included.',
-    into: 'into', reviewed: 'reviewed', toggle: 'Expand or collapse branch',
-    keyMove: 'move', keyMark: 'mark', keySearch: 'search',
+    into: 'into', toggle: 'Expand or collapse branch',
+    nextUp: 'That is all of this feature. Next:',
+    endLeft: (n) => 'That is the end of the diff. ' + n + (n === 1 ? ' hunk is' : ' hunks are') + ' not reviewed yet, starting with:',
+    endDone: 'The whole diff is reviewed.',
+    keyMove: 'move', keyMark: 'mark', keySearch: 'search', keyMap: 'map',
     filterBy: 'Legend. Click to dim or show.',
-    theme: 'Theme', light: 'Light', dark: 'Dark', path: 'Path', split: 'Map width',
+    toLight: 'Switch to light theme', toDark: 'Switch to dark theme', split: 'Map width', openMap: 'Open the map', foldMap: 'Fold the map',
   },
 };
 
@@ -345,9 +380,17 @@ function svg(size, shapes) {
   }
   return root;
 }
+const ICON = {
+  chev: () => { const s = svg(12, [['path', { d: 'M4 6l4 4 4-4' }]]); s.classList.add('chev'); return s; },
+  tick: () => svg(14, [['path', { d: 'M3 8.6l3.3 3.2L13 4.8', 'stroke-width': 2.2 }]]),
+  back: () => svg(14, [['path', { d: 'M10 3.5L5.5 8l4.5 4.5' }]]),
+  sun: () => svg(17, [['circle', { cx: 8, cy: 8, r: 2.8 }], ['path', { d: 'M8 1.6v1.5M8 12.9v1.5M1.6 8h1.5M12.9 8h1.5M3.5 3.5l1 1M11.5 11.5l1 1M3.5 12.5l1-1M11.5 4.5l1-1' }]]),
+  side: () => svg(17, [['rect', { x: 1.8, y: 2.8, width: 12.4, height: 10.4, rx: 1.6 }], ['path', { d: 'M6 3v10' }]]),
+  moon: () => svg(17, [['path', { d: 'M13.2 9.7A5.6 5.6 0 0 1 6.3 2.8a5.6 5.6 0 1 0 6.9 6.9Z' }]]),
+};
 
 if (!D) {
-  byId('detail').append(el('p', { class: 'blank' }, STR.id.noData));
+  byId('reader').append(el('p', { class: 'blank' }, STR.id.noData));
   return;
 }
 const T = STR[D.lang] || STR.id;
@@ -364,22 +407,26 @@ ROOTS.forEach((rootId, i) => (function walk(id, from, d) {
   for (const ref of N[id].refs) for (const h of ref.hunkIds || []) hunkOwner[h] = id;
   for (const link of N[id].children) {
     if (link.type === 'own') walk(link.id, id, d + 1);
-    else (backlinks[link.id] = backlinks[link.id] || []).push({ from: id, note: link.note });
+    else (backlinks[link.id] = backlinks[link.id] || []).push({ id, note: link.note });
   }
 })(rootId, null, 0));
 for (const h of D.map.unmapped) hunkOwner[h] = UNM;
 const nav = hasUnmapped ? order.concat(UNM) : order;
+const pageNo = Object.fromEntries(nav.map((id, i) => [id, i + 1]));
 const allHunks = Object.keys(D.hunks);
+// A chapter is what the reader shows in one scroll: one feature, or the unmapped hunks.
+const chapterOf = (id) => (id === UNM ? UNM : ROOTS[rootIdx[id]]);
 
-const ownHunks = (id) => N[id].refs.flatMap((ref) => ref.hunkIds || []);
-const subtreeHunks = (id) => ownHunks(id).concat(N[id].children.filter((l) => l.type === 'own').flatMap((l) => subtreeHunks(l.id)));
+const ownHunks = (id) => (id === UNM ? D.map.unmapped : N[id].refs.flatMap((ref) => ref.hunkIds || []));
+const ownKids = (id) => N[id].children.filter((link) => link.type === 'own').map((link) => link.id);
+const subtreeHunks = (id) => ownHunks(id).concat(ownKids(id).flatMap(subtreeHunks));
 const hiddenCount = (id) => N[id].children.reduce((sum, l) => sum + 1 + (l.type === 'own' ? hiddenCount(l.id) : 0), 0);
 const tally = (ids) => ids.reduce((sum, h) => {
   const hunk = D.hunks[h];
   return hunk ? { a: sum.a + hunk.additions, d: sum.d + hunk.deletions, n: sum.n + 1 } : sum;
 }, { a: 0, d: 0, n: 0 });
-const lineVar = (id) => 'var(--l' + (rootIdx[id] % 6) + ')';
 const titleOf = (id) => (id === UNM ? T.unmapped : N[id].title);
+const stockOf = (id) => (id === UNM ? 'orphan' : N[id].change);
 
 // ---- state ---------------------------------------------------------------
 const KEY = 'prm:' + [D.pr.repoUrl || '', D.pr.number == null ? D.pr.headRef : D.pr.number, D.pr.headSha].join(':');
@@ -398,95 +445,132 @@ if (!restored && order.length > 60) for (const id of order) if (depth[id] >= 2 &
 const save = () => {
   try { localStorage.setItem(KEY, JSON.stringify({ reviewed: [...reviewed], collapsed: [...collapsed] })); } catch (err) { /* ignore */ }
 };
+const shut = new Set(reviewed); // sheets folded down to their title
 
 const show = new Set(['new', 'modified', 'reused', 'removed']);
 let query = '';
 let sel = ROOTS[0];
-const fromHash = decodeURIComponent((location.hash || '').replace(/^#n-/, ''));
+const fromHash = decodeURIComponent((location.hash || '').replace(/^#(n-)?/, ''));
 if (N[fromHash]) sel = fromHash;
-else if (fromHash === '#unmapped' && hasUnmapped) sel = UNM;
+else if (fromHash === 'unmapped' && hasUnmapped) sel = UNM;
 
-const treeEl = byId('tree'), detailEl = byId('detail'), actsEl = byId('acts'), paneDetail = byId('pane-detail');
+const mainEl = byId('main'), mapEl = byId('map'), treeEl = byId('tree'), reader = byId('reader'), splitEl = byId('split');
+const narrow = window.matchMedia('(max-width:860px)');
 
 // ---- theme ---------------------------------------------------------------
 const rootEl = document.documentElement;
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
-const currentTheme = () => rootEl.getAttribute('data-theme') || (darkQuery.matches ? 'dark' : 'light');
-const themeButtons = [
-  el('button', { type: 'button', title: T.light, 'aria-label': T.light, data: { t: 'light' } },
-    svg(15, [['circle', { cx: 8, cy: 8, r: 2.8 }], ['path', { d: 'M8 1.6v1.5M8 12.9v1.5M1.6 8h1.5M12.9 8h1.5M3.5 3.5l1 1M11.5 11.5l1 1M3.5 12.5l1-1M11.5 4.5l1-1' }]])),
-  el('button', { type: 'button', title: T.dark, 'aria-label': T.dark, data: { t: 'dark' } },
-    svg(15, [['path', { d: 'M13.2 9.7A5.6 5.6 0 0 1 6.3 2.8a5.6 5.6 0 1 0 6.9 6.9Z' }]])),
-];
-const syncTheme = () => { for (const b of themeButtons) b.setAttribute('aria-pressed', String(b.dataset.t === currentTheme())); };
-for (const button of themeButtons) {
-  button.addEventListener('click', () => {
-    rootEl.setAttribute('data-theme', button.dataset.t);
-    try { localStorage.setItem('prm:theme', button.dataset.t); } catch (err) { /* ignore */ }
-    syncTheme();
-  });
+const isDark = () => (rootEl.getAttribute('data-theme') || (darkQuery.matches ? 'dark' : 'light')) === 'dark';
+const themeBtn = el('button', { class: 'icon', type: 'button', onclick: () => {
+  const theme = isDark() ? 'light' : 'dark';
+  rootEl.setAttribute('data-theme', theme);
+  try { localStorage.setItem('prm:theme', theme); } catch (err) { /* ignore */ }
+  syncTheme();
+} });
+function syncTheme() {
+  const label = isDark() ? T.toLight : T.toDark;
+  themeBtn.title = label; themeBtn.setAttribute('aria-label', label);
+  themeBtn.replaceChildren(isDark() ? ICON.sun() : ICON.moon());
 }
-new MutationObserver(syncTheme).observe(rootEl, { attributes: true, attributeFilter: ['data-theme'] });
-if (darkQuery.addEventListener) darkQuery.addEventListener('change', syncTheme);
+darkQuery.addEventListener('change', syncTheme);
 syncTheme();
 
 // ---- divider -------------------------------------------------------------
 // CSS clamps --split to the minimum widths, so this only records where the reader put it.
-const mainEl = byId('main'), splitEl = byId('split'), paneTree = byId('pane-tree');
 let split = NaN;
 try { split = parseFloat(localStorage.getItem('prm:split')); } catch (err) { /* storage is optional */ }
-const applySplit = () => { if (Number.isFinite(split)) mainEl.style.setProperty('--split', split + '%'); };
-const moveSplit = (px) => { split = (100 * px) / mainEl.clientWidth; applySplit(); };
+const applySplit = () => { if (Number.isFinite(split)) mainEl.style.setProperty('--split', split + 'vw'); };
+const moveSplit = (px) => { split = (100 * px) / window.innerWidth; applySplit(); };
 const saveSplit = () => { try { if (Number.isFinite(split)) localStorage.setItem('prm:split', split); } catch (err) { /* ignore */ } };
 applySplit();
 splitEl.setAttribute('aria-label', T.split);
-new ResizeObserver(() => splitEl.setAttribute('aria-valuenow', Math.round((100 * paneTree.offsetWidth) / mainEl.clientWidth))).observe(paneTree);
+new ResizeObserver(() => splitEl.setAttribute('aria-valuenow', Math.round((100 * mapEl.offsetWidth) / mainEl.clientWidth))).observe(mapEl);
 splitEl.addEventListener('pointerdown', (e) => { if (e.button === 0) splitEl.setPointerCapture(e.pointerId); });
 splitEl.addEventListener('pointermove', (e) => { if (splitEl.hasPointerCapture(e.pointerId)) moveSplit(e.clientX - mainEl.getBoundingClientRect().left); });
 splitEl.addEventListener('lostpointercapture', saveSplit);
 splitEl.addEventListener('keydown', (e) => {
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
   e.preventDefault();
-  moveSplit(paneTree.offsetWidth + (e.key === 'ArrowLeft' ? -24 : 24));
+  moveSplit(mapEl.offsetWidth + (e.key === 'ArrowLeft' ? -24 : 24));
   saveSplit();
 });
 
-// ---- top bar -------------------------------------------------------------
-const progText = el('span');
-const segs = ROOTS.map((id, i) => ({ ids: subtreeHunks(id), line: 'var(--l' + (i % 6) + ')', title: N[id].title }));
-if (hasUnmapped) segs.push({ ids: D.map.unmapped, line: 'var(--warn-ink)', title: T.unmapped });
-for (const seg of segs) seg.el = el('span', { class: 'seg', style: '--w:' + Math.max(1, seg.ids.length) + ';--line:' + seg.line }, el('i'));
+// ---- fold the map ----------------------------------------------------------
+let rail = true;
+try { rail = localStorage.getItem('prm:rail') !== '0'; } catch (err) { /* storage is optional */ }
+const foldBtn = el('button', { class: 'fold-map', type: 'button', 'aria-controls': 'map', onclick: () => setRail(!rail) }, ICON.side());
+function applyRail() {
+  mainEl.classList.toggle('rail', rail);
+  const label = (rail ? T.openMap : T.foldMap) + ' (m)';
+  foldBtn.title = label; foldBtn.setAttribute('aria-label', label); foldBtn.setAttribute('aria-expanded', String(!rail));
+}
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+let moves = [];
+// CSS fades the text and slides the numbers. Column width and row heights run from what is on
+// screen now to what the new state measures, so the fold can be reversed halfway.
+function setRail(on) {
+  if (narrow.matches || on === rail) return;
+  const parts = [...treeEl.children, byId('foot')];
+  const size = () => ({ columns: getComputedStyle(mainEl).gridTemplateColumns, heights: parts.map((p) => p.getBoundingClientRect().height) });
+  // Keep what is being read in place while the text rewraps: the sheet when its title is on top, else the first line of code.
+  const at = sel, sheet = sheets.get(sel), edge = reader.getBoundingClientRect().top + 62;
+  const line = reader.scrollTop - sheet.offsetTop > 40 && [...sheet.querySelectorAll('tr')].find((tr) => tr.getBoundingClientRect().bottom > edge);
+  const mark = line || sheet, y = mark.getBoundingClientRect().top;
+  const pin = () => { if (sel === at) reader.scrollTop += mark.getBoundingClientRect().top - y; };
+  const from = size();
+  for (const move of moves) move.cancel();
+  rail = on;
+  try { localStorage.setItem('prm:rail', rail ? '1' : '0'); } catch (err) { /* ignore */ }
+  applyRail();
+  const to = size();
+  if (calm.matches) { pin(); syncTree(); return; }
+  const timing = { duration: 340, easing: 'cubic-bezier(.3,.1,.1,1)' };
+  const slide = mainEl.animate([{ gridTemplateColumns: from.columns }, { gridTemplateColumns: to.columns }], timing);
+  moves = [slide];
+  parts.forEach((part, i) => {
+    if (from.heights[i] !== to.heights[i]) moves.push(part.animate([{ height: from.heights[i] + 'px' }, { height: to.heights[i] + 'px' }], timing));
+  });
+  reader.style.overflowAnchor = 'none';
+  (function follow() { pin(); if (slide.playState === 'running') requestAnimationFrame(follow); })();
+  slide.onfinish = () => { pin(); reader.style.overflowAnchor = ''; syncTree(); };
+}
+applyRail();
+
+// ---- top -----------------------------------------------------------------
+const countEl = el('span', { class: 'count', role: 'status' });
+const slices = nav.filter((id) => ownHunks(id).length).map((id, i, all) => {
+  const s = tally(ownHunks(id));
+  return { id, el: el('button', { class: 'slice' + (i && chapterOf(all[i - 1]) !== chapterOf(id) ? ' first' : ''), type: 'button', tabindex: '-1',
+    'data-change': stockOf(id), style: '--w:' + Math.max(1, s.a + s.d), title: pageNo[id] + '  ' + titleOf(id), onclick: () => go(id, { open: true }) }) };
+});
 byId('top').append(
-  el('span', { class: 'brand' },
-    svg(18, [['path', { d: 'M4 2.5v11M4 6.5h3.5a3 3 0 0 1 3 3v1' }], ['circle', { cx: 4, cy: 2.5, r: 1.4, fill: 'currentColor' }], ['circle', { cx: 4, cy: 13.5, r: 1.4, fill: 'currentColor' }], ['circle', { cx: 10.5, cy: 11.5, r: 1.4, fill: 'currentColor' }]]),
-    T.brand),
+  el('button', { class: 'tomap', type: 'button', onclick: () => {
+    if (history.state && history.state.sheet) history.back(); else document.body.classList.remove('show-detail');
+  } }, ICON.back(), T.back),
   el('div', { class: 'pr' },
-    el('div', { class: 'ptitle' }, D.pr.title, D.label && el('span', { class: 'chip warn' }, D.label)),
-    el('div', { class: 'pmeta' },
-      el('code', null, D.pr.headRef), T.into, el('code', null, D.pr.baseRef),
-      D.pr.number != null && (D.pr.url ? el('a', { href: D.pr.url, target: '_blank', rel: 'noopener' }, 'PR #' + D.pr.number) : 'PR #' + D.pr.number))),
-  el('div', { class: 'prog' }, progText, el('span', { class: 'segs', role: 'presentation' }, segs.map((s) => s.el))),
-  el('div', { class: 'theme', role: 'group', 'aria-label': T.theme }, themeButtons),
+    el('h1', null, D.pr.title),
+    el('div', { class: 'about' },
+      el('span', null, el('b', null, D.pr.headRef), ' ', T.into, ' ', el('b', null, D.pr.baseRef)),
+      D.pr.number != null && (D.pr.url ? el('a', { href: D.pr.url, target: '_blank', rel: 'noopener' }, 'PR #' + D.pr.number) : el('span', null, 'PR #' + D.pr.number)),
+      D.label && el('span', { class: 'label' }, D.label))),
+  countEl, themeBtn,
+  el('div', { class: 'edge', 'aria-hidden': 'true' }, slices.map((s) => s.el)),
 );
+const isDone = (h) => reviewed.has(hunkOwner[h]);
 function renderProgress() {
-  const isDone = (h) => reviewed.has(hunkOwner[h]);
-  progText.textContent = T.progress(allHunks.filter(isDone).length, allHunks.length);
-  for (const seg of segs) {
-    const done = seg.ids.filter(isDone).length;
-    seg.el.style.setProperty('--p', (seg.ids.length ? (100 * done) / seg.ids.length : 0) + '%');
-    seg.el.title = seg.title + ': ' + done + ' / ' + seg.ids.length;
-  }
+  countEl.textContent = T.progress(allHunks.filter(isDone).length, allHunks.length);
+  for (const s of slices) s.el.classList.toggle('done', reviewed.has(s.id));
 }
 
 // ---- tools and legend ----------------------------------------------------
 const counts = { new: 0, modified: 0, reused: 0, removed: 0 };
 for (const id of order) counts[N[id].change]++;
-const searchInput = el('input', { class: 'search', id: 'prm-search', type: 'search', placeholder: T.search, 'aria-label': T.search,
+const searchInput = el('input', { class: 'search', type: 'search', placeholder: T.search, 'aria-label': T.search,
   oninput: (e) => { query = e.target.value; renderTree(); } });
 byId('tools').append(
-  searchInput,
-  el('button', { class: 'ghost', type: 'button', onclick: () => { collapsed.clear(); save(); renderTree(); } }, T.expandAll),
-  el('button', { class: 'ghost', type: 'button', onclick: () => {
+  foldBtn, searchInput,
+  el('button', { type: 'button', onclick: () => { collapsed.clear(); save(); renderTree(); } }, T.expandAll),
+  el('button', { type: 'button', onclick: () => {
     for (const id of order) if (N[id].children.length && depth[id] >= 1) collapsed.add(id);
     save(); renderTree();
   } }, T.collapseAll),
@@ -496,101 +580,76 @@ byId('foot').append(
     Object.keys(counts).filter((c) => counts[c] > 0).map((c) =>
       el('button', { class: 'lg', type: 'button', 'aria-pressed': 'true', 'data-change': c, title: T.changeHint[c],
         onclick: (e) => {
-          const button = e.currentTarget;
           if (show.has(c)) show.delete(c); else show.add(c);
-          button.setAttribute('aria-pressed', String(show.has(c)));
+          e.currentTarget.setAttribute('aria-pressed', String(show.has(c)));
           renderTree();
         } },
-        el('i', { class: 'dot inline' }), T.change[c], el('span', { class: 'n' }, counts[c])))),
+        el('i'), T.change[c], el('span', null, counts[c])))),
   el('div', { class: 'keys' },
-    el('span', null, el('kbd', null, 'j'), ' ', el('kbd', null, 'k'), ' ', T.keyMove),
-    el('span', null, el('kbd', null, 'r'), ' ', T.keyMark),
-    el('span', null, el('kbd', null, '/'), ' ', T.keySearch)),
+    el('span', null, el('kbd', null, 'j k'), T.keyMove),
+    el('span', null, el('kbd', null, 'r'), T.keyMark),
+    el('span', null, el('kbd', null, '/'), T.keySearch),
+    el('span', null, el('kbd', null, 'm'), T.keyMap)),
 );
 
-// ---- line map ------------------------------------------------------------
-const chevron = () => svg(12, [['path', { d: 'M4 6l4 4 4-4' }]]);
+// ---- map -----------------------------------------------------------------
 const statText = (s) => [s.a ? el('span', { class: 'pl' }, '+' + s.a) : null, s.a && s.d ? ' ' : null, s.d ? el('span', { class: 'mi' }, '−' + s.d) : null];
 const matches = (node, q) => (node.title + ' ' + node.id + ' ' + node.refs.map((r) => r.path).join(' ')).toLowerCase().includes(q);
-function rightText(id) {
-  const node = N[id];
+function sizeText(id) {
   const own = tally(ownHunks(id));
+  if (id === UNM) return T.hunks(own.n);
   if (own.n) return statText(own);
-  if (node.change === 'reused') return T.unchanged;
-  return node.children.length ? statText(tally(subtreeHunks(id))) : null;
+  if (N[id].change === 'reused') return T.unchanged;
+  return statText(tally(subtreeHunks(id)));
 }
-
-function visibleRows(searching) {
-  const rows = [];
-  const walk = (id, guides) => {
-    rows.push({ id, guides });
-    if (collapsed.has(id) && !searching) return;
-    const base = guides.map((g) => (g === 't' ? 'v' : g === 'l' ? 's' : g));
-    const kids = N[id].children;
-    kids.forEach((link, i) => {
-      const mine = base.concat(i === kids.length - 1 ? 'l' : 't');
-      if (link.type === 'xref') rows.push({ id: link.id, guides: mine, xref: true, from: id, note: link.note });
-      else walk(link.id, mine);
-    });
-  };
-  ROOTS.forEach((id) => walk(id, []));
-  return rows;
+function rowEl(id, level, q, ref) {
+  const node = N[id];
+  const hasKids = !ref && !!node && node.children.length > 0;
+  const open = hasKids && (!collapsed.has(id) || !!q);
+  const done = !ref && reviewed.has(id);
+  const dim = node && (!show.has(node.change) || (q && !matches(node, q)));
+  return el('div', {
+    class: 'row' + (level ? '' : ' root') + (ref ? ' ref' : '') + (dim ? ' dim' : '') + (done ? ' done' : ''),
+    role: 'treeitem', tabindex: '-1', 'aria-level': level + 1, 'aria-selected': 'false', 'aria-expanded': hasKids ? String(open) : null,
+    title: titleOf(id) + (ref && ref.note ? '\n' + ref.note : node ? '\n' + T.what(T.change[node.change], T.kind[node.kind] || node.kind) : ''),
+    style: '--lv:' + level,
+    'data-change': stockOf(id), data: { id, ref: ref ? '1' : '' } },
+    Array.from({ length: level }, () => el('span', { class: 'in' })),
+    el('span', { class: 'pg' }, pageNo[id]),
+    el('span', { class: 'name' }, titleOf(id).split(/(?<=[a-z])(?=[A-Z])/).flatMap((part, i) => (i ? [el('wbr'), part] : [part]))),
+    ref ? null : el('span', { class: 'size' }, sizeText(id)),
+    el('span', { class: 'tick', title: done ? T.reviewed : null }, done ? ICON.tick() : null),
+    hasKids
+      ? el('button', { class: 'tw', type: 'button', tabindex: '-1', 'aria-label': T.toggle, 'aria-expanded': String(open) }, open ? null : hiddenCount(id), ICON.chev())
+      : el('span', { class: 'tw' }));
 }
-
-function rowEl(row, q) {
-  const node = N[row.id];
-  const isRoot = row.guides.length === 0;
-  const hasKids = !row.xref && node.children.length > 0;
-  const open = hasKids && (!collapsed.has(row.id) || !!q);
-  const selected = !row.xref && sel === row.id;
-  const dim = !show.has(node.change) || (q && !matches(node, q));
-  const cls = ['row', isRoot && 'root', row.xref ? 'x' : 'c-' + node.change, dim && 'dim', !row.xref && reviewed.has(row.id) && 'done'].filter(Boolean).join(' ');
-  const out = el('div', {
-    class: cls, role: 'treeitem', tabindex: selected ? '0' : '-1',
-    'aria-level': row.guides.length + 1, 'aria-selected': String(selected), 'aria-expanded': hasKids ? String(open) : null,
-    style: '--line:' + lineVar(row.xref ? row.from : row.id) + (row.xref ? ';--oline:' + lineVar(row.id) : ''),
-    title: row.xref && row.note ? row.note : null,
-    data: { id: row.id, x: row.xref ? '1' : '' },
-  });
-  for (const g of row.guides) out.append(el('span', { class: 'g ' + g }));
-  out.append(el('span', { class: 'stn' + (open ? ' open' : ''), 'data-change': row.xref ? null : node.change, title: row.xref ? null : T.change[node.change] },
-    isRoot ? el('b', { class: 'bul', 'data-change': node.change }, rootIdx[row.id] + 1) : el('i', { class: 'dot' })));
-
-  if (row.xref) {
-    out.append(el('span', { class: 'lbl' },
-      el('span', { class: 'ttl' }, node.title),
-      el('span', { class: 'knd' }, T.livesIn, ' ', el('b', null, N[ROOTS[rootIdx[row.id]]].title))));
-    out.append(el('span', { class: 'rt' }, '↗'), el('span', { class: 'ck' }), el('span', { class: 'tw', 'aria-hidden': 'true' }));
-    return out;
-  }
-
-  out.append(el('span', { class: 'lbl' }, el('span', { class: 'ttl' }, node.title), el('span', { class: 'knd' }, T.kind[node.kind] || node.kind)));
-  out.append(el('span', { class: 'rt' }, rightText(row.id)));
-  out.append(el('span', { class: 'ck', title: reviewed.has(row.id) ? T.reviewed : null }, reviewed.has(row.id) ? '✓' : ''));
-  out.append(hasKids
-    ? el('button', { class: 'tw', type: 'button', tabindex: '-1', 'aria-label': T.toggle, 'aria-expanded': String(open) }, open ? null : hiddenCount(row.id), chevron())
-    : el('span', { class: 'tw', 'aria-hidden': 'true' }));
-  return out;
-}
-
 function renderTree(focus) {
   const q = query.trim().toLowerCase();
   const hadFocus = focus || treeEl.contains(document.activeElement);
-  const frag = document.createDocumentFragment();
-  for (const row of visibleRows(!!q)) frag.append(rowEl(row, q));
-  if (hasUnmapped) {
-    const selected = sel === UNM;
-    frag.append(el('div', { class: 'row unm root' + (reviewed.has(UNM) ? ' done' : ''), role: 'treeitem', tabindex: selected ? '0' : '-1', 'aria-level': '1', 'aria-selected': String(selected), data: { id: UNM } },
-      el('span', { class: 'stn' }, el('i', { class: 'dot' })),
-      el('span', { class: 'lbl' }, el('span', { class: 'ttl' }, T.unmapped)),
-      el('span', { class: 'rt' }, T.hunks(D.map.unmapped.length)),
-      el('span', { class: 'ck' }, reviewed.has(UNM) ? '✓' : ''),
-      el('span', { class: 'tw', 'aria-hidden': 'true' })));
-  }
-  treeEl.replaceChildren(frag);
-  const current = treeEl.querySelector('.row[aria-selected="true"]');
-  if (current && hadFocus) current.focus({ preventScroll: true });
-  return current;
+  const rows = [];
+  (function walk(ids, level) {
+    for (const id of ids) {
+      rows.push(rowEl(id, level, q));
+      if (collapsed.has(id) && !q) continue;
+      for (const link of N[id].children) {
+        if (link.type === 'own') walk([link.id], level + 1);
+        else rows.push(rowEl(link.id, level + 1, q, link));
+      }
+    }
+  })(ROOTS, 0);
+  if (hasUnmapped) rows.push(rowEl(UNM, 0, q));
+  treeEl.replaceChildren(...rows);
+  syncTree(hadFocus);
+}
+// Highlights the sheet being read, or its nearest ancestor when that branch is collapsed.
+function syncTree(focus) {
+  const rows = [...treeEl.children];
+  let row = null;
+  for (let id = sel; id && !row; id = parent[id]) row = rows.find((r) => r.dataset.id === id && !r.dataset.ref);
+  for (const r of rows) { r.setAttribute('aria-selected', String(r === row)); r.tabIndex = r === row ? 0 : -1; }
+  if (!row) return;
+  row.scrollIntoView({ block: 'nearest' });
+  if (focus) row.focus({ preventScroll: true });
 }
 
 // ---- code ----------------------------------------------------------------
@@ -641,186 +700,206 @@ const ghBlob = (path, lines) => (D.pr.repoUrl
   ? D.pr.repoUrl + '/blob/' + D.pr.headSha + '/' + path.split('/').map(encodeURIComponent).join('/') + (lines ? '#L' + lines[0] + '-L' + lines[1] : '')
   : null);
 const codeRow = (cls, oldNo, newNo, sign, text) => el('tr', { class: cls },
-  el('td', { class: 'ln' }, oldNo), el('td', { class: 'ln' }, newNo), el('td', { class: 'sg' }, sign), el('td', { class: 'tx' }, text));
+  el('td', { class: 'ln' }, oldNo), el('td', { class: 'ln' }, newNo), el('td', { class: 'sg' }, sign), el('td', null, text));
 
+// "@@ -12,6 +13,7 @@ const TONES" reads as "Lines 13 to 19, const TONES".
+function hunkPlace(hunk) {
+  const m = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@ ?(.*)$/.exec(hunk.header || '');
+  if (!m) return hunk.header;
+  const gone = m[4] === '0';
+  const start = +(gone ? m[1] : m[3]), count = +((gone ? m[2] : m[4]) || 1);
+  return T.lines(start, start + count - 1) + (m[5] ? ', ' + m[5] : '');
+}
 function hunkEl(hunk, lang, wholeFile) {
-  if (hunk.synthetic) return el('div', { class: 'hunk' }, el('div', { class: 'empty' }, T.synthetic));
+  if (hunk.synthetic) return el('p', { class: 'none' }, T.synthetic);
   const body = el('tbody');
-  let o = hunk.oldStart, n = hunk.newStart, onlyAdds = true;
+  let o = hunk.oldStart, n = hunk.newStart;
   for (const line of hunk.lines) {
     const mark = line[0];
     if (mark === '+') body.append(codeRow('add', '', n++, '+', paint(line.slice(1), lang)));
     else if (mark === '\\') body.append(codeRow('meta', '', '', '', line.slice(2)));
     else {
-      onlyAdds = false;
       if (mark === '-') body.append(codeRow('del', o++, '', '−', paint(line.slice(1), lang)));
-      else body.append(codeRow('ctx', o++, n++, '', paint(line.slice(1), lang)));
+      else body.append(codeRow('', o++, n++, '', paint(line.slice(1), lang)));
     }
   }
+  const only = (mark) => hunk.lines.every((line) => line[0] === mark || line[0] === '\\');
   if (hunk.truncated) body.append(codeRow('meta', '', '', '', T.truncated(hunk.truncated)));
-  return el('div', { class: 'hunk' },
-    wholeFile ? null : el('div', { class: 'hh' }, hunk.header),
-    el('div', { class: 'scroll' + (onlyAdds ? ' allnew' : '') }, el('table', { class: 'code' }, body)));
+  return [
+    wholeFile ? null : el('p', { class: 'at' }, hunkPlace(hunk)),
+    el('div', { class: 'scroll' + (only('+') ? ' plain all-new' : only('-') ? ' plain all-gone' : '') }, el('table', null, body))];
 }
-
 function fileEl(path, hunkIds, opts) {
   const info = D.files[path];
-  const cut = path.lastIndexOf('/') + 1;
-  const head = el('div', { class: 'fh' }, el('span', { class: 'fp' }, path.slice(0, cut), el('b', null, path.slice(cut))));
-  const box = el('div', { class: 'file' }, head);
   const lang = langOf(path);
+  const cut = path.lastIndexOf('/') + 1;
+  const link = hunkIds.length ? ghFile(path, (D.hunks[hunkIds[0]] || {}).newStart) : ghBlob(path, opts.lines);
+  const box = el('div', { class: 'file' },
+    el('div', { class: 'path' },
+      el('span', null, path.slice(0, cut), el('b', null, path.slice(cut))),
+      hunkIds.length && info ? el('span', null, T.fileStatus[info.status]) : null,
+      link ? el('a', { href: link, target: '_blank', rel: 'noopener' }, T.openGithub) : null));
   if (hunkIds.length) {
-    head.append(el('span', { class: 'st' }, info ? T.fileStatus[info.status] : ''), el('span', { class: 'rt' }, statText(tally(hunkIds))), el('span', { class: 'sp' }));
-    const link = ghFile(path, (D.hunks[hunkIds[0]] || {}).newStart);
-    if (link) head.append(el('a', { href: link, target: '_blank', rel: 'noopener' }, T.openGithub));
-    const wholeFile = !!info && info.status === 'added' && hunkIds.length === 1;
-    for (const h of hunkIds) if (D.hunks[h]) box.append(hunkEl(D.hunks[h], lang, wholeFile));
+    const wholeFile = !!info && (info.status === 'added' || info.status === 'deleted') && hunkIds.length === 1;
+    for (const h of hunkIds) if (D.hunks[h]) box.append(...[hunkEl(D.hunks[h], lang, wholeFile)].flat().filter(Boolean));
     return box;
   }
-  head.append(el('span', { class: 'st' }, T.existingDef + (opts.lines ? ', ' + T.lines(opts.lines[0], opts.lines[1]) : '')), el('span', { class: 'sp' }));
-  const link = ghBlob(path, opts.lines);
-  if (link) head.append(el('a', { href: link, target: '_blank', rel: 'noopener' }, T.openGithub));
   const snippet = opts.snippet;
-  if (!snippet) {
-    box.append(el('div', { class: 'empty' }, T.noSnippet));
-    return box;
-  }
+  if (!snippet) { box.append(el('p', { class: 'none' }, T.noSnippet)); return box; }
   const body = el('tbody');
-  snippet.lines.forEach((text, i) => body.append(el('tr', null, el('td', { class: 'ln' }, snippet.start + i), el('td', { class: 'tx' }, paint(text, lang)))));
-  if (snippet.more) body.append(el('tr', { class: 'meta' }, el('td', { class: 'ln' }), el('td', { class: 'tx' }, T.truncated(snippet.more))));
-  box.append(el('div', { class: 'scroll' }, el('table', { class: 'code' }, body)));
+  snippet.lines.forEach((text, i) => body.append(codeRow('', '', snippet.start + i, '', paint(text, lang))));
+  if (snippet.more) body.append(codeRow('meta', '', '', '', T.truncated(snippet.more)));
+  box.append(el('details', null, el('summary', null, T.showDef(opts.lines[0], opts.lines[1])),
+    el('div', { class: 'scroll plain' }, el('table', null, body))));
   return box;
 }
 
-// ---- detail --------------------------------------------------------------
-function kidRow(link, last) {
-  const node = N[link.id];
-  const xref = link.type === 'xref';
-  return el('button', { class: 'kid ' + (xref ? 'x' : 'c-' + node.change), type: 'button', style: xref ? '--oline:' + lineVar(link.id) : null,
-    onclick: () => select(link.id, { flash: true }) },
-    el('span', { class: 'g ' + (last ? 'l' : 't') }),
-    el('span', { class: 'stn', 'data-change': xref ? null : node.change }, el('i', { class: 'dot' })),
-    el('span', { class: 'lbl' },
-      el('span', { class: 'ttl' }, node.title),
-      el('span', { class: 'knd' }, xref ? (link.note || [T.livesIn, ' ', el('b', null, N[ROOTS[rootIdx[link.id]]].title)]) : (T.kind[node.kind] || node.kind))),
-    el('span', { class: 'rt' }, xref ? '↗' : rightText(link.id)));
-}
+// ---- sheets --------------------------------------------------------------
+const sheets = new Map(); // id -> element, in reading order, for the current chapter
+let chapter = null;
 
-function nodeView(id) {
+const seeEl = (link) => el('button', { class: 'see', type: 'button', 'data-change': stockOf(link.id), onclick: () => go(link.id, { open: true }) },
+  el('span', { class: 'pg' }, pageNo[link.id]),
+  el('span', null, el('span', { class: 'link' }, titleOf(link.id)), link.note ? el('small', null, link.note) : null));
+function notesEl(id, wide) {
   const node = N[id];
-  const line = rootIdx[id];
-  const trail = [];
-  for (let p = parent[id]; p; p = parent[p]) trail.unshift(p);
   const own = tally(ownHunks(id));
   const stats = own.n ? own : tally(subtreeHunks(id));
-  const out = [];
-
-  out.push(el('nav', { class: 'crumbs', 'aria-label': T.path },
-    el('b', { class: 'bul sm' }, line + 1),
-    trail.length
-      ? trail.flatMap((p) => [el('button', { type: 'button', onclick: () => select(p) }, N[p].title), el('span', { 'aria-hidden': 'true' }, '›')])
-      : el('span', null, T.featureOf(line + 1, ROOTS.length))));
-  out.push(el('header', { class: 'plate' },
-    el('h1', null, node.title),
-    el('div', { class: 'facts' },
-      el('span', { class: 'state', 'data-change': node.change, title: T.changeHint[node.change] }, el('i', { class: 'dot inline' }), T.change[node.change]),
-      el('span', null, T.kind[node.kind] || node.kind),
-      stats.n ? el('span', { class: 'rt' }, statText(stats)) : null,
-      stats.n ? el('span', null, T.hunks(stats.n)) : null,
-      reviewed.has(id) ? el('span', { class: 'ok' }, '✓ ' + T.reviewed) : null)));
-  if (node.summary) out.push(el('p', { class: 'sum' }, node.summary));
-  if (node.change === 'reused') out.push(el('p', { class: 'note' }, T.reusedNote));
-
+  const uses = node.children.filter((link) => link.type === 'xref');
   const users = backlinks[id] || [];
-  if (users.length) {
-    out.push(el('h2', { class: 'sec' }, T.usedBy));
-    out.push(el('div', { class: 'users' }, users.map((u) =>
-      el('button', { class: 'kid flat', type: 'button', style: '--line:' + lineVar(u.from), onclick: () => select(u.from, { flash: true }) },
-        el('b', { class: 'bul sm' }, rootIdx[u.from] + 1),
-        el('span', { class: 'lbl' }, el('span', { class: 'ttl' }, N[u.from].title), u.note ? el('span', { class: 'knd' }, u.note) : null)))));
-  }
-  if (node.children.length) {
-    out.push(el('h2', { class: 'sec' }, T.inside));
-    out.push(el('div', { class: 'kids' }, node.children.map((link, i) => kidRow(link, i === node.children.length - 1))));
-  }
-  if (node.refs.length) {
-    out.push(el('h2', { class: 'sec' }, T.code));
-    node.refs.forEach((ref, i) => out.push(fileEl(ref.path, ref.hunkIds || [], { lines: ref.lines, snippet: (D.snippets[id] || {})[i] })));
-  }
-  return out;
+  return el('div', { class: 'notes' + (wide ? ' wide' : '') }, el('div', null,
+    el('div', { class: 'facts' },
+      el('b', null, T.what(T.change[node.change], T.kind[node.kind] || node.kind)),
+      stats.n ? el('span', null, statText(stats)) : null,
+      stats.n ? el('span', null, T.hunks(stats.n)) : null,
+      node.change === 'reused' ? el('span', null, T.unchanged) : null),
+    parent[id] && parent[id] !== chapter ? el('p', { class: 'within' }, capital(T.within), ' ',
+      el('a', { class: 'link', href: '#n-' + parent[id], onclick: (e) => { e.preventDefault(); go(parent[id], { open: true }); } }, titleOf(parent[id]))) : null,
+    node.summary ? el('p', { class: 'say' }, node.summary) : null),
+    (node.takeaways || []).length ? el('div', { class: 'focus' }, el('h3', null, T.focus), el('ul', null, node.takeaways.map((point) => el('li', null, point)))) : null,
+    uses.length || users.length ? el('div', null,
+      uses.length ? [el('h3', null, T.uses), uses.map(seeEl)] : null,
+      users.length ? [el('h3', null, T.usedBy), users.map(seeEl)] : null) : null);
 }
-
-function unmappedView() {
-  const groups = {};
-  for (const h of D.map.unmapped) if (D.hunks[h]) (groups[D.hunks[h].path] = groups[D.hunks[h].path] || []).push(h);
-  const s = tally(D.map.unmapped);
-  return [
-    el('header', { class: 'plate' },
-      el('h1', null, T.unmapped),
-      el('div', { class: 'facts' }, el('span', { class: 'rt' }, statText(s)), el('span', null, T.hunks(s.n)),
-        reviewed.has(UNM) ? el('span', { class: 'ok' }, '✓ ' + T.reviewed) : null)),
-    el('p', { class: 'note warn' }, T.unmappedSum),
-    Object.entries(groups).map(([path, ids]) => fileEl(path, ids, {})),
-  ];
+function bodyEl(id) {
+  if (id === UNM) {
+    const byPath = {};
+    for (const h of D.map.unmapped) if (D.hunks[h]) (byPath[D.hunks[h].path] = byPath[D.hunks[h].path] || []).push(h);
+    return el('div', { class: 'body' },
+      el('div', { class: 'notes wide' },
+        el('div', null,
+          el('div', { class: 'facts' }, el('span', null, statText(tally(D.map.unmapped))), el('span', null, T.hunks(D.map.unmapped.length))),
+          el('p', { class: 'say' }, T.unmappedSum))),
+      el('div', null, Object.entries(byPath).map(([path, ids]) => fileEl(path, ids, {}))));
+  }
+  const refs = N[id].refs;
+  return el('div', { class: 'body' }, notesEl(id, !refs.length),
+    refs.length ? el('div', null, refs.map((ref, i) => fileEl(ref.path, ref.hunkIds || [], { lines: ref.lines, snippet: (D.snippets[id] || {})[i] }))) : null);
 }
-
-function renderDetail() {
-  detailEl.style.setProperty('--line', sel === UNM ? 'var(--warn-ink)' : lineVar(sel));
-  detailEl.replaceChildren(
-    el('button', { class: 'btn back', type: 'button', onclick: () => { document.body.classList.remove('show-detail'); } }, '‹ ' + T.back),
-    ...[].concat(sel === UNM ? unmappedView() : nodeView(sel)).flat(3).filter(Boolean));
-  paneDetail.scrollTop = 0;
-  const at = nav.indexOf(sel);
-  const done = reviewed.has(sel);
-  const prevId = nav[at - 1], nextId = nav[at + 1];
-  actsEl.replaceChildren(
-    el('button', { class: 'btn' + (done ? '' : ' pri'), type: 'button', onclick: toggleReviewed }, done ? T.unmark : T.mark),
-    el('span', { class: 'sp' }),
-    el('button', { class: 'btn nav', type: 'button', disabled: !prevId, onclick: () => step(-1) },
-      el('small', null, '‹ ' + T.prev), prevId ? el('span', null, titleOf(prevId)) : null),
-    el('button', { class: 'btn nav next', type: 'button', disabled: !nextId, onclick: () => step(1) },
-      el('small', null, T.next + ' ›'), nextId ? el('span', null, titleOf(nextId)) : null));
+function sheetEl(id) {
+  const open = !shut.has(id), done = reviewed.has(id);
+  return el('article', { class: 'sheet' + (id === chapter ? ' cover' : '') + (done ? ' done' : '') + (open ? '' : ' shut'), 'data-change': stockOf(id) },
+    el('header', { class: 'head' },
+      el('span', { class: 'no' }, pageNo[id]),
+      el('h2', null, el('button', { class: 'fold', type: 'button', 'aria-expanded': String(open), onclick: () => {
+        if (shut.has(id)) shut.delete(id); else shut.add(id);
+        refresh(id);
+      } }, titleOf(id), ICON.chev())),
+      el('label', { class: 'mark' }, el('input', { type: 'checkbox', checked: done, onchange: () => toggleReviewed(id) }), T.reviewed)),
+    open ? bodyEl(id) : null);
+}
+// Redraws one sheet and keeps keyboard focus on the control that was used.
+function refresh(id) {
+  const old = sheets.get(id);
+  if (!old) return;
+  const had = old.contains(document.activeElement) && document.activeElement.tagName;
+  const sheet = sheetEl(id);
+  old.replaceWith(sheet);
+  sheets.set(id, sheet);
+  if (had) sheet.querySelector(had === 'INPUT' ? 'input' : '.fold').focus({ preventScroll: true });
+}
+const endEl = el('footer', { class: 'end' });
+function renderEnd() {
+  const last = [...sheets.keys()].pop();
+  let next = nav[nav.indexOf(last) + 1], text = T.nextUp;
+  if (!next) {
+    const left = allHunks.filter((h) => !isDone(h));
+    next = left.length ? nav.find((id) => !reviewed.has(id) && ownHunks(id).length) : null;
+    text = left.length ? T.endLeft(left.length) : T.endDone;
+  }
+  endEl.replaceChildren(el('p', null, text));
+  if (next) endEl.append(el('button', { class: 'go', type: 'button', 'data-change': stockOf(next), onclick: () => go(next, { open: true }) },
+    el('span', { class: 'pg' }, pageNo[next]), titleOf(next)));
+}
+function renderChapter(id) {
+  chapter = id;
+  sheets.clear();
+  for (const n of nav) if (chapterOf(n) === id) sheets.set(n, sheetEl(n));
+  reader.replaceChildren(...sheets.values(), endEl);
+  renderEnd();
 }
 
 // ---- actions -------------------------------------------------------------
-function select(id, opts) {
-  opts = opts || {};
+function setCurrent(id, focus) {
   sel = id;
-  if (id !== UNM) for (let p = parent[id]; p; p = parent[p]) collapsed.delete(p);
-  const row = renderTree(opts.focus);
-  renderDetail();
-  if (row) {
-    row.scrollIntoView({ block: 'nearest' });
-    if (opts.flash) row.classList.add('flash');
+  for (const s of slices) s.el.classList.toggle('now', s.id === id);
+  syncTree(focus);
+  try { history.replaceState(history.state, '', '#' + (id === UNM ? 'unmapped' : 'n-' + id)); } catch (err) { /* hash is optional */ }
+}
+// open: unfold the sheet. focus: keep focus in the map. stay: do not switch to the reader on a phone.
+function go(id, opts) {
+  opts = opts || {};
+  if (!opts.stay && narrow.matches && !document.body.classList.contains('show-detail')) {
+    try { history.pushState({ sheet: true }, ''); } catch (err) { /* the Map button still works */ }
   }
-  if (opts.show !== false) document.body.classList.add('show-detail');
-  try { history.replaceState(null, '', '#' + (id === UNM ? 'unmapped' : 'n-' + id)); } catch (err) { /* hash is optional */ }
+  if (!opts.stay) document.body.classList.add('show-detail');
+  if (opts.open) shut.delete(id);
+  if (chapterOf(id) !== chapter) renderChapter(chapterOf(id));
+  else if (opts.open && sheets.get(id).classList.contains('shut')) refresh(id);
+  let revealed = false;
+  if (id !== UNM) for (let p = parent[id]; p; p = parent[p]) revealed = collapsed.delete(p) || revealed;
+  if (revealed) renderTree();
+  reader.scrollTop = sheets.get(id).offsetTop;
+  setCurrent(id, opts.focus);
 }
 function step(delta) {
   const next = nav[nav.indexOf(sel) + delta];
-  if (next) select(next, { focus: treeEl.contains(document.activeElement) });
+  if (next) go(next, { focus: treeEl.contains(document.activeElement) });
 }
-function toggleReviewed() {
-  if (reviewed.has(sel)) {
-    reviewed.delete(sel);
-    save(); renderProgress(); renderTree(); renderDetail();
-    return;
-  }
-  reviewed.add(sel);
-  save(); renderProgress();
-  const next = nav[nav.indexOf(sel) + 1];
-  if (next) select(next); else { renderTree(); renderDetail(); }
+function toggleReviewed(id) {
+  const typing = document.activeElement.type === 'checkbox';
+  const inTree = treeEl.contains(document.activeElement);
+  const done = !reviewed.has(id);
+  if (done) { reviewed.add(id); shut.add(id); } else { reviewed.delete(id); shut.delete(id); }
+  save(); renderProgress(); refresh(id); renderTree(); renderEnd();
+  const next = done && nav[nav.indexOf(id) + 1];
+  go(next || id, { focus: inTree });
+  if (next && typing) sheets.get(next).querySelector('input').focus({ preventScroll: true });
 }
 function toggle(id) {
   if (collapsed.has(id)) collapsed.delete(id); else collapsed.add(id);
   save(); renderTree(true);
 }
 
+// The current sheet is the one whose title is stuck to the top of the pane.
+let queued = false;
+reader.addEventListener('scroll', () => {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => {
+    queued = false;
+    let at = chapter;
+    for (const [id, sheet] of sheets) { if (sheet.offsetTop <= reader.scrollTop + 4) at = id; else break; }
+    if (at !== sel && reader.offsetParent) setCurrent(at);
+  });
+}, { passive: true });
+window.addEventListener('popstate', () => { if (!history.state || !history.state.sheet) document.body.classList.remove('show-detail'); });
+
 treeEl.addEventListener('click', (e) => {
   const row = e.target.closest('.row');
   if (!row) return;
-  if (e.target.closest('button.tw')) { toggle(row.dataset.id); return; }
-  select(row.dataset.id, { flash: row.dataset.x === '1', focus: true });
+  if (e.target.closest('button.tw')) toggle(row.dataset.id);
+  else go(row.dataset.id, { open: true, focus: true });
 });
 treeEl.addEventListener('keydown', (e) => {
   const row = e.target.closest('.row');
@@ -832,30 +911,29 @@ treeEl.addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowLeft' && node) {
     e.preventDefault();
     if (node.children.length && !collapsed.has(id)) toggle(id);
-    else if (parent[id]) select(parent[id], { focus: true });
+    else if (parent[id]) go(parent[id], { focus: true });
   } else if (e.key === 'ArrowRight' && node && node.children.length) {
     e.preventDefault();
     if (collapsed.has(id)) toggle(id);
-    else {
-      const first = node.children.find((link) => link.type === 'own');
-      if (first) select(first.id, { focus: true });
-    }
-  } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(id, { focus: true }); }
+    else if (ownKids(id).length) go(ownKids(id)[0], { focus: true });
+  } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(id, { open: true, focus: true }); }
 });
 document.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.target.matches('input, textarea, select')) {
+  if (e.target.matches('input:not([type="checkbox"])')) {
     if (e.key === 'Escape') e.target.blur();
     return;
   }
   if (e.key === 'j') step(1);
   else if (e.key === 'k') step(-1);
-  else if (e.key === 'r') toggleReviewed();
-  else if (e.key === '/') { e.preventDefault(); document.body.classList.remove('show-detail'); searchInput.focus(); }
+  else if (e.key === 'r') toggleReviewed(sel);
+  else if (e.key === 'm') setRail(!rail);
+  else if (e.key === '/') { e.preventDefault(); setRail(false); document.body.classList.remove('show-detail'); searchInput.focus(); }
 });
 
 renderProgress();
-select(sel, { show: false });
+renderTree();
+go(sel, { stay: true });
 })();
 </script>
 </body>
